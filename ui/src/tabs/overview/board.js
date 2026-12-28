@@ -1,6 +1,4 @@
 // Overview's services, problems and sources, worked out from what was read.
-// Plain data in, plain data out, so Morning review uses the same rules and the
-// two pages cannot disagree about the same reading.
 import { inboxRows } from '../../lib/inboxRows.js'
 import { healthMetric } from '../../lib/dnsHealth.js'
 import { reading as dnsReading } from '../../lib/dnsCompare.js'
@@ -58,13 +56,13 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
   const secCounts = secOk ? { critical: events.counts?.critical ?? 0, high: events.counts?.high ?? 0, note: events.truncated ? `in the latest ${n0(countedOf(events))} events` : events.complete === true ? 'last hour' : '' } : null
   const incOk = !inc.loading && (!inc.error || !!inc.data) && Array.isArray(inc.data?.incidents)
   const incidents = incOk ? inc.data.incidents : []
-  const signals = (incOk && inc.data.signals) || []
+  const signals = incOk && Array.isArray(inc.data.signals) ? inc.data.signals : []
   const groups = Object.fromEntries(incidents.map((i) => [i.key || i.category, i]))
   // The day each single finding was first seen, by the id of the thing it is about,
   // with the offline servers the server keeps the same record of.
   const firstSeen = { ...(incOk && inc.data.first_seen), ...Object.fromEntries(signals.filter((sg) => !sg.first_seen_unknown && typeof sg.detected_at === 'number').map((sg) => [sg.entity_id, sg.detected_at])) }
   const now = Date.now() / 1000
-  const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, zones: data.data?.zones, incidents, signals: inc.data?.signals, sec: secCounts }).map((r) => {
+  const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, zones: data.data?.zones, incidents, signals, sec: secCounts }).map((r) => {
     const group = groups[r.key]
     const t = group?.first_detected_at
     // What the sentence was made from, for the table's short words.
@@ -123,7 +121,7 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
       scope: secOk && events.truncated ? `in the latest ${n0(countedOf(events))} events${since ? `, since ${since}` : ''}` : secOk ? (events.complete === true ? 'last hour' : 'whole window') : '' },
   ].map((b) => ({ ...b, issues: issuesFor(b.name) }))
   const other = issuesFor('Other')
-  if (other.length) board.push({ name: 'Other', href: '#incidents', state: null, measure: '', scope: '', issues: other })
+  if (other.length) board.push({ name: 'Other', href: null, state: null, measure: '', scope: '', issues: other })
 
   // The same for the threat events, which can be read while the Security service check is not.
   // A live time, because an identical reply draws nothing new but was still a read.
@@ -147,7 +145,9 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
   const checked = (loading, ok) => (loading ? 'loading' : ok)
   // signals_degraded: a feed the incidents are built from failed, so an empty
   // list proves nothing. The incidents it did find are still shown.
-  const incChecked = checked(inc.loading, incOk && inc.data.signals_degraded !== true)
+  const failedReads = Object.keys(inc.data?._meta ?? {}).filter(k => inc.data._meta[k] === 'error')
+  const incomplete = inc.data?.signals_degraded || inc.data?.signals_truncated || failedReads.length || !Array.isArray(inc.data?.signals)
+  const incChecked = checked(inc.loading, incOk && !incomplete && !inc.error)
   // Events kept from before a failed check still count what they found, but they
   // cannot say nothing is wrong now.
   const issuesChecked = { DNS: incChecked, DHCP: incChecked, IPAM: incChecked, Hosts: checked(data.loading, sliceOk('hosts')), Security: checked(sec.loading, secOk && !security.stale), Other: incChecked }
@@ -182,7 +182,7 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
     { id: 'health', title: 'Service health', feed: health, bad: badHealth, reason: badHealth ? health.data?.[0]?.reason : '',
       without: 'Whether the DNS, DHCP and Security services are running is not known.', kept: svcRows.map((s) => `${s.name} ${s.statusLabel || s.status || 'unknown'}`).join(', ') },
     { id: 'incidents', title: 'Incidents', feed: inc, bad: !Array.isArray(inc.data?.incidents), without: 'DNS, DHCP and network problems may be missing from this list.',
-      partial: (inc.data?.signals_degraded === true || inc.data?.signals_truncated === true) && ['some of its readings'], kept: `${n0(incidents.length)} ${noun(incidents.length, 'incident')}` },
+      partial: incomplete && (failedReads.length ? failedReads : ['some of its readings']), kept: `${n0(incidents.length)} ${noun(incidents.length, 'incident')}` },
     { id: 'lookups', title: 'DNS answers', feed: dnsHealth, bad: servfail.state === 'error', without: 'The share of failed lookups is not known.',
       kept: servfail.state === 'ok' ? `${servfail.text} failed` : '', none: noShare,
       partial: noShare && !dns.loading && !quietDns && ['the share of failed lookups'] },

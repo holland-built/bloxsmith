@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { openEvent } from './block-helpers';
@@ -54,6 +55,7 @@ test('R2-C4 C15: Security says its labels in plain words', async ({ page }) => {
 
 test('R2-C4 C15: Incidents says Severity and Action volume', async ({ page }) => {
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Action volume', exact: true })).toBeVisible();
   const text = await page.locator('main').innerText();
   expect(text).not.toMatch(/\bSEV\b/i);
@@ -63,8 +65,9 @@ test('R2-C4 C15: Incidents says Severity and Action volume', async ({ page }) =>
 test('C7 C12: Incidents failure starts in plain words and the pill matches other pages', async ({ page }) => {
   await fail(page, '**/api/incidents');
   await page.goto('/#incidents');
-  await expect(page.getByText('Information is unavailable').first()).toBeVisible();
-  await expect(page.getByText("Couldn't load Incidents information", { exact: true })).toBeVisible();
+  await openOverviewDetails(page);
+  await expect(page.locator('[data-beside]')).toContainText('Incidents not checked');
+  await expect(page.locator('[data-failed-source="incidents"]')).toContainText('Incidents could not be read');
   const text = await page.locator('main').innerText();
   expect(text).not.toContain('could not load incidents');
   expect(text).not.toMatch(/no incidents|0 incidents/i);

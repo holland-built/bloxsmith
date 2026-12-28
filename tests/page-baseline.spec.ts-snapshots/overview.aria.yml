@@ -1,39 +1,34 @@
 - main "Overview page":
-  - paragraph: 7 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked · Setup check not fully checked
-  - region "Needs attention":
-    - link /baseline-host-c is offline \d+\.\d+\.0\.2 Not known Infoblox gave no time Open server/:
-      - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
-      - strong: baseline-host-c is offline
-      - text: ""
-    - link "3 critical or high security events bad.baseline.example oldest 10:00 AM Open events":
-      - /url: "#security?severity=high"
-      - strong: 3 critical or high security events
-      - text: ""
-    - link /\d+\.\d+\.0\.0\/\d+ is \d+% full baseline-net-c\. 5 addresses left 3 hours first seen 9:00 AM Open network/:
-      - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
-      - strong: /\d+\.\d+\.0\.0\/\d+ is \d+% full/
-      - text: ""
-    - link /\d+\.\d+\.0\.0\/\d+ is \d+% full baseline-net-b\. \d+ addresses left Open network/:
-      - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
-      - strong: /\d+\.\d+\.0\.0\/\d+ is \d+% full/
-      - text: ""
-    - link /other\.example cache time too short .* Open zone/:
-      - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
-      - strong: other.example
-      - text: ""
-    - 'link "2 device syncs: 1 failing, 1 partly working baseline-aws, baseline-azure Open connections"':
-      - /url: "#assets?tab=connections"
-      - strong: "2 device syncs: 1 failing, 1 partly working"
-      - text: ""
-    - 'link "DHCP services: 1 of 2 up 1 stopped · 1/2 up Open servers"':
-      - /url: "#infra?service=DHCP&status=down"
-      - strong: "DHCP services: 1 of 2 up"
-      - text: ""
-  - heading "Latest changes All history" [level=2]:
-    - text: ""
-    - link "All history":
-      - /url: "#history"
-  - text: /\d+:\d+ AM Automatic jobs changed IP addresses, networks and more 5 changes since \d+:\d+ AM Automatic 1 failed/
-  - group: Morning review 7 things to look at
+  - region "New since yesterday":
+    - heading "New since yesterday" [level=2]
+    - table "New since yesterday":
+      - rowgroup:
+        - row "Security, Hosts, and Setup check were not fully read, so something new may be missing."
+        - row "People made 41 changes Services made 3,371":
+          - cell "People made 41 changes":
+            - link "41 changes":
+              - /url: "#history"
+          - cell "Services made 3,371"
+  - region "Needs a look":
+    - heading "Needs a look" [level=2]
+    - status: 7 problems
+    - paragraph: Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked · Setup check not fully checked
+    - table "Needs a look":
+      - rowgroup:
+        - row "Problem Affects How long"
+      - rowgroup:
+        - row "Network is nearly full Critical, 1 network At least 3 hours"
+      - rowgroup:
+        - row "Critical or high security events Critical, 3 events Oldest 2 hours"
+      - rowgroup:
+        - row "baseline-host-c is offline Critical, 1 server Not known"
+      - rowgroup:
+        - row "Zone cache time too short Medium, 1 zone At least 1 hour"
+      - rowgroup:
+        - row "Device syncs are failing or partly working Medium, 2 connections Not known"
+      - rowgroup:
+        - 'row "DHCP services: 1 of 2 up Medium, DHCP Not known"'
+      - rowgroup:
+        - row "Network is filling up Medium, 1 network Not known"
   - group: Charts DNS lookups, address use, server uptime
   - group: Details 2 zones, 3 networks, 3 servers, 0 licenses

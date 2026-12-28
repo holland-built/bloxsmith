@@ -379,7 +379,7 @@ test('Website suggestions: ticks stay through pages and a refresh, except where 
 });
 
 // The owner, 2026-12-28: pages, not a box that scrolls inside the page.
-for (const [hash, tab] of [['network', /^Leases/], ['network', /^IP spaces/], ['security', /^Exposure/], ['infra', /^Health/], ['incidents', null], ['overview', null], ['daily', null], ['audit', null]] as const) {
+for (const [hash, tab] of [['network', /^Leases/], ['network', /^IP spaces/], ['security', /^Exposure/], ['infra', /^Health/], ['incidents', null], ['overview', null], ['audit', null]] as const) {
   test(`#${hash}${tab ? ` ${tab.source.slice(1)}` : ''}: no list scrolls inside its own box`, async ({ page }) => {
     await world(page);
     const many = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));

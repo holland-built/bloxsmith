@@ -2,11 +2,9 @@ import Select from '../components/ax/Select.jsx'
 import { useOnAccountChange } from '../lib/useKept.js'
 import { useHashParams } from '../lib/hash.js'
 import { actionRows, actionTitle, actionState, rawStatus, statusOptions } from '../lib/iq.js'
-import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import ItemLink from '../components/ItemLink.jsx'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { refreshFeeds, sameJson, useApi } from '../lib/api.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
@@ -15,24 +13,13 @@ import { useRefGate } from '../lib/refGate.js'
 import { getGroups, useGroups } from '../lib/groups.js'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import { ReadOnlyNote } from '../components/kit.jsx'
-import UpdatedPill from './UpdatedPill.jsx'
-import Badge from '../components/ax/Badge.jsx'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
+import { Card, CardGrid, Empty, FeedUnavailable, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { unfinishedBucket } from '../charts/unfinished.js'
-import { howLong, startWords } from '../lib/dates.js'
-import { useTick } from './overview/useTick.js'
-import { MACHINE_TEXT } from '../lib/machineText.js'
-import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
-import './Overview.css'
-import './Incidents.css'
-
-// ---------- severity vocab ----------
-// Signals carry crit/warn/ok (this app) or critical/high/medium/low (upstream) —
-// normalize both into one palette so chips, KPIs, and the table agree.
+import './SuggestedActions.css'
 function sevMeta(s, COLORS) {
   const v = String(s || '').toLowerCase()
   if (v === 'crit' || v === 'critical') return { key: 'critical', label: 'Critical', color: COLORS.crit }
@@ -59,75 +46,28 @@ function mcpSeverity(row) {
   return PRIORITY_TO_SEVERITY[p] || p || 'not recorded'
 }
 
-const SEV_PILL = { critical: 'crit', high: 'crit', medium: 'warn' }
 
-function SeverityPill({ severity }) {
+function Priority({ severity }) {
   const { COLORS } = useChartTheme()
   const m = sevMeta(severity, COLORS)
-  const pill = SEV_PILL[m.key] ?? 'neutral'
-  return (
-    <Badge style={{ background: `var(--pill-${pill}-bg)`, color: `var(--pill-${pill}-fg)` }}>
-      {m.label}
-    </Badge>
-  )
+  return <span className={m.key === 'critical' ? 'text-crit' : undefined}>{m.label}</span>
 }
 
-// ack identity: (category, entity_id, detected_at) — a re-broken entity is a new
-// problem, not the one already dismissed (old app: incAckKey)
-const ackKey = (s) => `${s.category}|${s.entity_id}|${Math.floor(Number(s.detected_at) || 0)}`
-
-// Acks are kept in this browser so a reload or a tab switch doesn't undo them.
-// Each one is dropped after 14 days, so the list can't grow forever.
-const ACKS_KEY = 'bx:incident-acks'
-const ACK_DAYS = 14
-function loadAcks() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(ACKS_KEY) || '{}')
-    const cutoff = Date.now() - ACK_DAYS * 86400000
-    const out = {}
-    for (const [k, at] of Object.entries(saved)) if (Number(at) > cutoff) out[k] = Number(at)
-    return out
-  } catch {
-    return {}
-  }
-}
-function saveAcks(acks) {
-  try { localStorage.setItem(ACKS_KEY, JSON.stringify(acks)) } catch { /* storage off: acks last for this visit */ }
+function consumeAction() {
+  const rest = location.hash.split('?').slice(1).join('?').split('&')
+    .filter(pair => !new URLSearchParams(pair).has('action')).join('&')
+  history.replaceState(history.state, '', '#incidents' + (rest ? '?' + rest : ''))
 }
 
-// ---------- main ----------
-
-export default function Incidents({ incApi }) {
-  const title = useRef(null)
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      title.current?.focus()
-      title.current?.scrollIntoView({ block: 'center' })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [])
+export default function SuggestedActions() {
   const account = useListAccount()
-  const actionsApi = useApi(account.current ? '/api/actions' : null, { poll: 30000, waitForRefetch: true })
+  const { current, tenant } = account
+  const actionsApi = useApi(current ? '/api/actions' : null, { poll: 30000, waitForRefetch: true })
 
-  const [acks, setAcks] = useState(loadAcks)
-  const [category, setCategory] = useState('')
-  // A severity tile filters Triage the way a category chip does.
-  const [severity, setSeverity] = useState('')
   // Kept with its account, so a switch closes it: the same id there is another action.
   const [openAction, setOpenAction] = useState(null)
-  const openActionId = openAction && account.current && openAction.tenant === account.tenant ? openAction.id : null
-  const setOpenActionId = (id) => setOpenAction(id == null ? null : { id, tenant: account.tenant })
-
-  const categories = incApi.data?.incidents ?? []
-  const signals = Array.isArray(incApi.data?.signals) ? incApi.data.signals : []
-  // signals is capped server-side (SignalsCap); signals_total is the true pre-cap count.
-  const signalsTotal = Number.isFinite(incApi.data?.signals_total) ? incApi.data.signals_total : signals.length
-  const signalsTruncated = !!incApi.data?.signals_truncated
-  // true when subnets/zones/leases — the feeds BuildSignals reads — didn't all
-  // read cleanly; a zero-signal result under this condition is NOT a clean
-  // estate, it's an unverified one (see dashboard.SignalsMeta).
-  const signalsDegraded = !!incApi.data?.signals_degraded
-  const incidentsMeta = incApi.data?._meta ?? {}
+  const openActionId = openAction && current && openAction.tenant === tenant ? openAction.id : null
+  const setOpenActionId = (id) => setOpenAction(id == null ? null : { id, tenant })
 
   const actionsRows = actionRows(actionsApi.data)
   // A search pick opens the same drawer as a row click. Only accept an open
@@ -137,13 +77,13 @@ export default function Incidents({ incApi }) {
   const [missing, setMissing] = useState(false)
   useOnAccountChange(() => {
     setMissing(false)
-    if (params.action && location.hash.startsWith('#incidents?')) history.replaceState(history.state, '', '#incidents')
+    if (params.action && location.hash.startsWith('#incidents?')) consumeAction()
   })
   const { data: list, refetch: refreshActions } = actionsApi
   useEffect(() => {
     if (!params.action || !location.hash.startsWith('#incidents?')) return
     setMissing(false)
-    if (!account.current || actionsApi.error || !list || list.availability === 'error') return
+    if (!current || actionsApi.error || !list || list.availability === 'error') return
     const row = actionRows(list).find(r => String(r.id) === params.action)
     // The palette may have read a newer list than this already-open page.
     if (!row && checked !== params) {
@@ -151,44 +91,31 @@ export default function Incidents({ incApi }) {
       Promise.resolve(refreshActions()).then(() => { if (!cancelled) setChecked(params) })
       return () => { cancelled = true }
     }
-    history.replaceState(history.state, '', '#incidents')
-    if (row && actionState(row).open) setOpenAction({ id: row.id, tenant: account.tenant })
+    consumeAction()
+    if (row && actionState(row).open) setOpenAction({ id: row.id, tenant })
     else setMissing(true)
-  }, [params, account.current, account.tenant, actionsApi.error, list, checked, refreshActions])
+  }, [params, current, tenant, actionsApi.error, list, checked, refreshActions])
   // FetchActions degrades to {actions:[], availability:"error"} on a
   // dead upstream — a genuinely empty tenant stays availability:"ok" with its
   // own "unavailable" NOTE string, so only the availability flag disambiguates.
   const actionsUnavailable = actionsApi.data?.availability === 'error'
   const actionsReason = actionsUnavailable ? actionsApi.data?.unavailable : undefined
   const retryActions = () => actionsApi.refetch()
-  const statusReview = useStatusReview(actionsApi, actionsRows, account)
+  const statusReview = useStatusReview(actionsApi, actionsRows, {
+    ...account, ready: account.ready && !actionsApi.error && !actionsUnavailable,
+  })
 
-  function toggleAck(s) {
-    const k = ackKey(s)
-    setAcks((p) => {
-      const n = { ...p }
-      if (n[k]) delete n[k]
-      else n[k] = Date.now()
-      saveAcks(n)
-      return n
-    })
+  const partial = actionsApi.data?.actions_truncated
+  const showQueue = actionsRows.length > 0 || actionsApi.error || actionsUnavailable
+  if (!showQueue && !partial && !missing && !statusReview.review) {
+    return actionsApi.loading ? <p role="status">Checking suggested actions…</p> : null
   }
-
   return (
-    <div data-layout="record" className="ov-flat w-full py-5">
-      <div className="page-head inc-head">
-        <h2 className="page-title" ref={title} tabIndex={-1}>Incidents</h2>
-        <UpdatedPill api={incApi} />
-      </div>
+    <div data-layout="record" className="ov-flat w-full">
+      {partial && <p role="status">Only some suggested actions were read. Counts cover the loaded actions.</p>}
+      {actionsApi.error && !!actionsRows.length && <p role="alert">Suggested actions could not be refreshed. Showing earlier results.</p>}
       {missing && <p role="status" className="text-copy text-muted">This IQ action is no longer in the open list.</p>}
-      <CardGrid>
-        {/* The severity counts lead (owner, 2026-11-10): they sat under the
-            whole Triage table, so the page's answer was the last thing on it.
-            panelId sits on the wrapper, not on the Card: SeverityKpis renders a
-            different Card on its error branch, and both are the same panel. */}
-        <SeverityKpis panelId="incidents-severity" via={incApi.via} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} severity={severity} onSeverity={setSeverity} degraded={signalsDegraded} />
-        <CategoryChips panelId="incidents-categories" via={incApi.via} categories={categories} signals={signals} truncated={signalsTruncated} loading={incApi.loading} error={incApi.data ? null : incApi.error} category={category} onCategory={setCategory} degraded={signalsDegraded} meta={incidentsMeta} />
-        {/* What to do comes before the rest (the picked look): suggested actions before every incident, beside them where both tables fit. */}
+      {showQueue && <CardGrid>
         <SocQueue
           panelId="incidents-soc-queue"
           via={actionsApi.via}
@@ -202,380 +129,12 @@ export default function Incidents({ incApi }) {
           openActionId={openActionId}
           onOpenAction={setOpenActionId}
         />
-        <IncidentsTable
-          panelId="incidents-triage"
-          via={incApi.via}
-          signals={signals}
-          signalsTotal={signalsTotal}
-          signalsTruncated={signalsTruncated}
-          loading={incApi.loading}
-          error={incApi.data ? null : incApi.error}
-          degraded={signalsDegraded}
-          meta={incidentsMeta}
-          category={category}
-          onCategory={setCategory}
-          severity={severity}
-          onSeverity={setSeverity}
-          acks={acks}
-          onToggleAck={toggleAck}
-          onClearAcks={() => { setAcks({}); saveAcks({}) }}
-        />
         <ActionTrendStrip panelId="incidents-action-volume" via={actionsApi.via} rows={actionsRows} loading={actionsApi.loading} error={actionsApi.data ? null : actionsApi.error} unavailable={actionsUnavailable} reason={actionsReason} onRetry={retryActions} />
-      </CardGrid>
+      </CardGrid>}
       {statusReview.review && <StatusReviewDrawer {...statusReview} rows={actionsRows} />}
     </div>
   )
 }
-
-// ---------- category chips ----------
-
-// How a category's total splits by severity, counted from the same rows the
-// Severity panel counts. The chip used to show only its worst severity beside
-// the total, so "C 1,745" read as 1,745 critical when the Severity panel said
-// 953. Null when the loaded rows cannot account for the whole total (the
-// server capped the list, or the two disagree): a split that does not add up
-// to the number beside it would be a second disagreement.
-function categorySplit(category, count, signals, truncated, COLORS) {
-  if (truncated) return null
-  const n = { critical: 0, high: 0, medium: 0, low: 0, unknown: 0 }
-  let total = 0
-  for (const s of signals) {
-    if (s.category !== category) continue
-    n[sevMeta(s.severity, COLORS).key]++
-    total++
-  }
-  // Severity Counts has no cell for an unknown severity, so a split naming
-  // one would count rows the panel beside it does not.
-  if (total !== count || n.unknown) return null
-  return Object.keys(n)
-    .filter((k) => n[k])
-    .map((k) => `${n[k].toLocaleString()} ${k}`)
-    .join(', ')
-}
-
-// The chips, built from the rows Triage lists whenever those are the whole
-// list, so a chip's count, worst severity and category always match the table
-// under it. Until 2026-11-24 they came from the server's own grouping, which
-// could say "2 Capacity, worst: high" over a table holding one critical
-// Capacity row and a DNS row with no chip at all. When the server capped the
-// rows, the table is not the whole list and the server's totals are kept.
-// Server order first, then any category only the rows name.
-function chipsFromRows(categories, signals, truncated) {
-  if (truncated) return categories
-  const by = new Map()
-  for (const s of signals) {
-    const c = by.get(s.category)
-    if (!c) by.set(s.category, { category: s.category, count: 1, severity: s.severity })
-    else {
-      c.count++
-      if (sevRank(s.severity, {}) < sevRank(c.severity, {})) c.severity = s.severity
-    }
-  }
-  const order = categories.map((c) => c.category)
-  const at = (k) => (order.includes(k) ? order.indexOf(k) : order.length)
-  return [...by.values()].sort((a, b) => at(a.category) - at(b.category) || b.count - a.count)
-}
-
-function CategoryChips({ categories: fromServer, signals = [], truncated = false, loading, error, category, onCategory, degraded, meta = {}, panelId }) {
-  const { COLORS } = useChartTheme()
-  const categories = chipsFromRows(fromServer, signals, truncated)
-  const failed = Object.entries(meta).filter(([, v]) => v === 'error').map(([k]) => k)
-  return (
-    <Card panelId={panelId} span={6} title="Categories">
-      {loading ? (
-        <Skeleton h={40} />
-      ) : error ? (
-        // A failed /api/incidents leaves categories at [] — without this branch
-        // a dead backend rendered "No open incidents", i.e. all-clear.
-        <FeedUnavailable
-          label="Couldn't load Categories"
-          reason={error.message || 'The incidents could not be loaded.'}
-        />
-      ) : categories.length === 0 && degraded ? (
-        <FeedUnavailable
-          label="Categories could not all be checked"
-          reason={failed.length ? `Information unavailable for: ${failed.join(', ')}` : undefined}
-        />
-      ) : categories.length === 0 ? (
-        <Empty>No open incidents</Empty>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {categories.map((c) => {
-            const on = category === c.category
-            const m = sevMeta(c.severity, COLORS)
-            const count = Number(c.count) || 0
-            const split = categorySplit(c.category, count, signals, truncated, COLORS)
-            return (
-              <button
-                key={c.category}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onCategory(on ? '' : c.category)}
-                className="inc-chip rounded-full"
-              >
-                {/* Hidden from screen readers: the dot is the worst severity, and
-                    read first it would say "Critical" ahead of the split. */}
-                <i aria-hidden="true" className="w-2 h-2 rounded-mark inline-block" style={{ background: m.color }} title={m.label} />
-                <b>{count.toLocaleString()}</b>
-                <span className="text-muted">{categoryWord(c.category)}</span>
-                <span className="text-muted">· {split ?? `worst: ${m.label.toLowerCase()}`}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </Card>
-  )
-}
-
-// ---------- severity tiles ----------
-
-const SEV_TILES = [
-  { key: 'critical', label: 'Critical', tone: 'crit' },
-  { key: 'high', label: 'High', tone: 'high' },
-  { key: 'medium', label: 'Medium', tone: 'warn' },
-  { key: 'low', label: 'Low', tone: 'low' },
-]
-
-// The page's answer, first: how many incidents at each severity. Critical and
-// high are the loudest marks on the page when they are above zero; medium is
-// plain ink with an amber dot; low and every zero stay grey. A tile picks the
-// severity Triage shows, the way a category chip picks a category.
-function SeverityKpis({ signals, truncated, loading, error, panelId, severity, onSeverity, degraded }) {
-  const { COLORS } = useChartTheme()
-  const counts = { critical: 0, high: 0, medium: 0, low: 0 }
-  for (const s of signals) {
-    const m = sevMeta(s.severity, COLORS)
-    if (counts[m.key] != null) counts[m.key]++
-  }
-  const total = counts.critical + counts.high + counts.medium + counts.low
-  const tiles = SEV_TILES.map((c) => {
-    const n = counts[c.key]
-    const on = severity === c.key
-    // A check failed, so nothing found is not a count of none.
-    const unknown = degraded && !n
-    const tip = unknown ? `Not known: a check could not finish, so ${c.label.toLowerCase()} incidents may be missing.` : `${n.toLocaleString()} ${c.label.toLowerCase()} of ${total.toLocaleString()}${truncated ? ' shown' : degraded ? ' found' : ''}.${on ? ' The list shows only these; select again to show all.' : n ? ' Select to show only these in the list.' : ''}`
-    return { c, n, on, unknown, tone: n > 0 ? c.tone : 'none', tip }
-  })
-
-  // A failed fetch leaves `signals` at [], so every count is 0. Printing those
-  // zeros asserts "no critical incidents" on the strength of a dead backend.
-  // The failure box says the counts are unknown; tiles of dashes under it were
-  // pushed half out of the panel (GUI audit C2), so none are drawn.
-  if (error) {
-    return (
-      <Card panelId={panelId} span={6} panelName="Severity Counts" note="counts not known">
-        <FeedUnavailable
-          label="Couldn't load Severity counts"
-          reason={error.message || 'The incidents could not be loaded.'}
-        />
-      </Card>
-    )
-  }
-
-  return (
-    <Card
-      panelId={panelId}
-      span={6}
-      // Both branches of this component are one panel and share the name: the
-      // four tiles are their own labels, so there is no heading to read and the
-      // popup used to list it as "incidents-severity".
-      panelName="Severity Counts"
-    >
-      {loading ? (
-        <Skeleton h={88} />
-      ) : (
-        <div className="ov-look inc-look">
-          {(degraded || truncated) && <p role="status" data-counts-note="" className="text-note mb-1.5">{degraded ? `Counts not known${total ? ' in full' : ''}: a check could not finish.` : 'Counted from the incidents listed below. There are more.'}</p>}
-          <div className="inc-kpis" role="group" aria-label="Incidents by severity">
-            {tiles.map(({ c, n, on, unknown, tone, tip }) => {
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  className="ov-kpi"
-                  aria-pressed={on}
-                  disabled={!n && !on}
-                  onClick={() => onSeverity(on ? '' : c.key)}
-                  title={tip}
-                  aria-describedby={`inc-sev-tip-${c.key}`}
-                >
-                  <span className="ov-kpi-in">
-                    <span className="ov-kpi-top inc-sev"><i aria-hidden="true" className={`ov-dot ${tone === 'none' ? '' : tone}`} />{c.label}</span>
-                    <span className={`ov-num inc-num ${tone}`}>{unknown ? '—' : n.toLocaleString()}</span>
-                    <span className="ov-muted ov-small">{unknown ? 'Not known' : `of ${total.toLocaleString()}${degraded ? ' found' : ''}`}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          {/* Outside the buttons, so each tile's name stays short, and hidden,
-              so it is read only as the tile's description, not again as text. */}
-          {tiles.map(({ c, tip }) => <span key={c.key} id={`inc-sev-tip-${c.key}`} hidden>{tip}</span>)}
-        </div>
-      )}
-    </Card>
-  )
-}
-
-// ---------- incidents table ----------
-
-
-// The subject as a link to its item page, when the signal names a zone or a
-// subnet by its real id. Anything else stays plain text.
-const SUBJECT_KIND = { zone: ['zone', 'dns/auth_zone/'], subnet: ['network', 'ipam/subnet/'] }
-function subjectLink(s) {
-  const name = subjectName(s)
-  const [kind, prefix] = SUBJECT_KIND[s.entity_type] || []
-  if (!kind || !String(s.entity_id || '').startsWith(prefix)) return name
-  return <ItemLink kind={kind} value={name} id={s.entity_id} />
-}
-
-function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, error, degraded, meta = {}, category, onCategory, severity, onSeverity, acks, onToggleAck, onClearAcks, panelId }) {
-  useTick()
-  const [confirmClear, setConfirmClear] = useState(false)
-  const { COLORS } = useChartTheme()
-  const [filter, setFilter] = useState('')
-  const failedFeeds = Object.entries(meta).filter(([, v]) => v === 'error').map(([k]) => k)
-
-  // Filter, then default-order newest-first; DataTable takes over once a header is clicked.
-  const rows = useMemo(() => {
-    const q = filter.trim().toLowerCase()
-    return signals
-      .filter((s) => {
-        if (category && s.category !== category) return false
-        if (severity && sevMeta(s.severity, COLORS).key !== severity) return false
-        if (!q) return true
-        return [s.category, s.entity_id, s.message].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
-      })
-      // Worst first, then newest: the one critical used to sit under eleven
-      // identical mediums because the order was newest only.
-      .sort((a, b) => sevRank(a.severity, COLORS) - sevRank(b.severity, COLORS) || (Number(b.detected_at) || 0) - (Number(a.detected_at) || 0))
-  }, [signals, category, severity, filter, COLORS])
-  // A filter never hides an incident without saying how many (checks-23, 5).
-  const hidden = signals.length - rows.length
-  const showAll = () => { setFilter(''); onCategory(''); onSeverity('') }
-  const filteredBy = [category && categoryWord(category), severity && SEV_TILES.find((t) => t.key === severity)?.label].filter(Boolean).join(' · ')
-
-  const columns = [
-    {
-      key: 'ack',
-      label: 'Seen',
-      keep: true,
-      render: (_v, s) => (
-        <input
-          type="checkbox"
-          className="inc-seen ax-choice"
-          checked={!!acks[ackKey(s)]}
-          onChange={() => onToggleAck(s)}
-          aria-label={`Mark ${subjectName(s) === '—' ? ackKey(s) : subjectName(s)} as seen`}
-        />
-      ),
-    },
-    { key: 'category', label: 'Category', sortable: true, render: (v) => categoryWord(v) },
-    // What it is about, by name. The id stays on hover for anyone matching it
-    // against Infoblox; a zone's name is the start of its message.
-    // A zone or a subnet opens its own page, read by its id.
-    { key: 'entity_id', label: 'What', sortable: true, render: (v, s) => <span title={v || undefined}>{subjectLink(s)}</span> },
-    {
-      key: 'severity',
-      label: 'Severity',
-      sortable: true,
-      comparator: (a, b) => sevRank(a.severity, COLORS) - sevRank(b.severity, COLORS),
-      render: (_v, s) => <SeverityPill severity={s.severity} />,
-    },
-    { key: 'message', label: 'Message', grow: true, render: (v) => plainMessage(v) },
-    {
-      key: 'detected_at',
-      label: 'Age',
-      mono: true,
-      sortable: true,
-      comparator: (a, b) => (Number(a.detected_at) || 0) - (Number(b.detected_at) || 0),
-      // first_seen_unknown (stampSignals in first_seen.go) means
-      // detected_at was deliberately never stamped — rendering a computed age
-      // here would print a confident-looking "0s"/"—" for a value that is
-      // genuinely unknown, not zero.
-      render: (v, s) => (s.first_seen_unknown ? 'unknown' : !v ? '—' : <span title={`First seen ${startWords(v * 1000)}`}>{howLong(Date.now() / 1000 - v)}</span>),
-    },
-  ]
-
-  return (
-    <Card
-      panelId={panelId}
-      span={4}
-      title="Open incidents"
-      note={filteredBy ? `only ${filteredBy}` : undefined}
-      right={
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <TextInput {...MACHINE_TEXT}
-            aria-label="Filter incidents"
-            placeholder="Filter…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className={`${FIELD_CLS} w-[150px]`}
-          />
-          {filteredBy && (
-            <Button onClick={() => { onCategory(''); onSeverity('') }} className="ax-button-field" label="Clear filter" />
-          )}
-          {confirmClear ? (
-            <span role="group" aria-label="Clear seen marks?" className="flex items-center gap-2 px-2.5 py-1 rounded-control bg-fill-quiet border border-crit">
-              <span className="text-note text-crit">Clear all seen marks?</span>
-              <Button aria-label="Confirm clear seen marks" variant="destructive" onClick={() => { setConfirmClear(false); onClearAcks() }} label="Clear" />
-              <Button aria-label="Keep seen marks" onClick={() => setConfirmClear(false)} label="Keep seen marks" />
-            </span>
-          ) : (
-            <Button onClick={() => setConfirmClear(true)} className="ax-button-field whitespace-nowrap" label="Clear seen marks" />
-          )}
-          {/* No count for a read that failed or has not arrived: it would be a 0
-              beside the error, not a number of signals. */}
-          {!loading && !error && <span data-triage-count="" className="text-note text-muted">{signalsTotal.toLocaleString()}</span>}
-        </div>
-      }
-    >
-      {loading ? (
-        <Skeleton h={280} />
-      ) : error ? (
-        <FeedUnavailable label="Couldn't load Incidents information" reason={error.message || undefined} />
-      ) : signals.length === 0 && degraded ? (
-        <FeedUnavailable
-          label="Check could not be completed"
-          reason={failedFeeds.length ? `Information unavailable for: ${failedFeeds.join(', ')}` : 'one or more checks failed'}
-        />
-      ) : signals.length === 0 ? (
-        <Empty>Nothing needs attention right now.</Empty>
-      ) : (
-        <>
-          {hidden > 0 && (
-            <p role="status" data-hidden-incidents="" className="text-note mb-1.5">
-              {rows.length === 0 ? 'No incidents match. ' : ''}{hidden.toLocaleString()} {signalsTruncated ? `of the ${signals.length.toLocaleString()} loaded` : 'open'} {hidden === 1 && !signalsTruncated ? 'incident' : 'incidents'} {hidden === 1 ? 'is' : 'are'} hidden by the filter. <button type="button" className="inc-link" onClick={showAll}>Show all</button>
-            </p>
-          )}
-          {degraded && (
-            <div className="text-note mb-1.5" style={{ color: COLORS.warn }}>
-              Not everything could be checked: {failedFeeds.length ? `could not read ${failedFeeds.join(', ')}` : 'one or more checks failed'}. Some incidents may be missing.
-            </div>
-          )}
-          {signalsTruncated && (
-            <div className="text-note text-muted mb-1.5">
-              Showing {signals.length.toLocaleString()} of {signalsTotal.toLocaleString()} incidents. Filter to narrow.
-            </div>
-          )}
-          {rows.length > 0 && <DataTable
-            rows={rows}
-            columns={columns}
-            what="incidents"
-            of={signalsTruncated ? `${rows.length.toLocaleString()} loaded incidents` : undefined}
-            narrowed={[filter, category, severity].join('|')}
-            rowKey={(s) => ackKey(s)}
-            rowStyle={(s) => ({ opacity: acks[ackKey(s)] ? 0.45 : 1 })}
-          />}
-        </>
-      )}
-    </Card>
-  )
-}
-
-// ---------- SOC action queue ----------
 
 function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusReview, openActionId, onOpenAction, panelId }) {
   const ro = useReadOnly()
@@ -604,7 +163,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
       label: 'Priority',
       sortable: true,
       comparator: (a, b) => sevRank(mcpSeverity(a), COLORS) - sevRank(mcpSeverity(b), COLORS),
-      render: (_v, r) => <SeverityPill severity={mcpSeverity(r)} />,
+      render: (_v, r) => <Priority severity={mcpSeverity(r)} />,
     },
     {
       key: 'actionName',
@@ -634,7 +193,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
         return (
           <div className="flex flex-col gap-0.5">
             <div className="inc-status">
-              <span className={`inc-state rounded-full ${s.cls}`}>{s.word}</span>
+              <span className={`inc-state ${s.cls}`}>{s.word}</span>
               {changes && <button
                 type="button"
                 data-action-status={r.id}
@@ -790,7 +349,10 @@ function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
   const sent = useRef(0) // the review that was confirmed, so a double press sends once
   const latest = useRef(null)
   const { refetch } = actionsApi
-  useEffect(() => { latest.current = { rows, current, review } })
+  useLayoutEffect(() => {
+    latest.current = { rows, current, review, failed: !!actionsApi.error || actionsApi.data?.availability === 'error' }
+    return () => { latest.current = null }
+  })
 
   const setResult = (r, value) => setResults((p) => ({ ...p, [resultKey(r.tenant, r.id)]: value }))
   const patch = (n, value) => setReview((p) => (p?.n === n ? { ...p, ...value } : p))
@@ -844,8 +406,8 @@ function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
     // The account can have been switched outside this tab since the last poll.
     const now = await authFetch('/api/vault/write-target', { cache: 'no-store' })
     const cur = latest.current
-    if (cur.review?.n !== r.n) return // cancelled, or closed as out of date
-    const stale = reviewStale(r, { ...cur, ref: getRef(), target: { checking: false, data: now.ok ? now.data : null } })
+    if (cur?.review?.n !== r.n) return // cancelled, or closed as out of date
+    const stale = (cur.failed && "Suggested actions could not be refreshed.") || reviewStale(r, { ...cur, ref: getRef(), target: { checking: false, data: now.ok ? now.data : null } })
       || (getRefTenant() !== r.tenant && 'The account changed.')
     if (stale) {
       drop(stale)

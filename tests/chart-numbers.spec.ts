@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, expect } from './fixtures';
@@ -84,6 +85,7 @@ for (const [tab, panel] of PANELS) {
     await installBaselineWorld(page);
     if (panel === 'security-threat-events') await installSecurityHours(page);
     await page.goto(`/#${tab}`);
+    if (tab === 'incidents') await openOverviewDetails(page);
     if (tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
     if (tab === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();
     if (tab === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();

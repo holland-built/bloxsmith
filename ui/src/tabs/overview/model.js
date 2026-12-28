@@ -206,8 +206,12 @@ function healthProblem(b) {
   const st = b.state?.status
   if (st !== 'crit' && st !== 'warn') return null
   const up = upCount(b.state.meta)
-  const title = up ? `${b.name} services: ${up.up} of ${up.total} up` : `${b.name} services: ${b.state.statusLabel || 'not healthy'}`
-  return { key: `svc-${b.name}`, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: oldest((b.state.not_running ?? []).map((s) => s.first_seen)), health: true, partial: b.state.availability === 'partial' }
+  const title = up ? `${b.name} services: ${number(up.up)} of ${number(up.total)} up` : `${b.name} services: ${b.state.statusLabel || 'not healthy'}`
+  const affected = (b.state.not_running ?? []).map(s => ({
+    name: s.host || s.ip || s.name || b.name, seen: s.first_seen, status: s.state,
+    href: s.host || s.ip ? itemHref({ kind: 'server', value: s.host || s.ip, ip: s.ip }) : null,
+  }))
+  return { key: `svc-${b.name}`, affected, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: oldest((b.state.not_running ?? []).map((s) => s.first_seen)), health: true, partial: b.state.availability === 'partial' }
 }
 
 /**
@@ -272,16 +276,16 @@ export function newIssuesWords({ problems, allRead, reading, nowS }) {
   }
   const complete = allRead && undated === 0
   const fresh = problems.filter((r) => r.isNew).length
-  if (fresh) return `${fresh} opened in the last 24 hours${complete ? '' : ', counting dated issues only'}`
+  if (fresh) return `${number(fresh)} opened in the last 24 hours${complete ? '' : ', counting dated issues only'}`
   if (complete) return 'None in the last 24 hours'
   if (!allRead) return 'Not yet available. Some sources could not be read.'
-  return `None among dated issues. ${undated} ${undated === 1 ? 'issue has' : 'issues have'} no date.`
+  return `None among dated issues. ${number(undated)} ${undated === 1 ? 'issue has' : 'issues have'} no date.`
 }
 
-// "View subnets" must open the subnets, not the incident list. 70: where the
+// A subnet problem without a link of its own opens the subnets. 70: where the
 // server starts raising subnet incidents (signals.go), as inboxRows' own link
 // for subnet-utilization does.
-const subnetHref = (r) => (r.entity === 'subnet' && r.href === '#incidents' ? { href: '#network?minUtil=70&links=1' } : {})
+const subnetHref = (r) => (r.entity === 'subnet' && !r.href ? { href: '#network?minUtil=70&links=1' } : {})
 
 /** Every open problem, worst first, each with the one action that fixes it. */
 export function rankProblems(board, nowS) {
@@ -682,13 +686,28 @@ export function inventorySummary(data) {
     for (const [key, label] of [['zones', 'zone'], ['subnets', 'network'], ['hosts', 'server']]) {
       const { rows, status } = sliceState(data, key)
       if (status === 'error') missing.push(label + 's')
-      else counts.push(rows.length + ' ' + label + (rows.length === 1 ? '' : 's'))
+      else counts.push(number(rows.length) + ' ' + label + (rows.length === 1 ? '' : 's'))
     }
   }
   return { checked: counts.join(', '), missing }
 }
 
-const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.length} ${noun} ${words}` : `${names.join(' and ')} ${words}`)
+const namesList = new Intl.ListFormat('en-US')
+const said = (names, words) => namesList.format(names) + ' ' + words
+
+export function incidentWarning(feed) {
+  if (isRefused({ feed })) return 'No permission to read findings'
+  const d = feed.data
+  if (!d) return ''
+  if (!Array.isArray(d.signals)) return 'Findings not checked'
+  const failed = Object.keys(d._meta ?? {}).filter(k => d._meta[k] === 'error')
+  return [
+    feed.error && 'Last check failed. Showing earlier findings.',
+    failed.length && 'Could not read ' + failed.join(', ') + '.',
+    d.signals_truncated && 'Showing ' + number(d.signals.length) + ' of ' +
+      (Number.isFinite(d.signals_total) ? number(d.signals_total) : 'an unknown number of') + ' findings',
+  ].filter(Boolean).join(' ')
+}
 
 /**
  * Overview's heading: the count of what is listed, "Checking…" while any read
@@ -703,30 +722,32 @@ export function headingWords({ board, rows, clear, unchecked = [], licenses, sum
   const staleLicenses = !licensesDown && !!licenses?.data && !!licenses.error
   const loading = !!board.reading || sources.some((s) => s.state === 'loading') || (!!board.inventory?.loading && !board.data) || (!!licenses?.loading && !licenses.data)
   const failed = [...new Set([...(summary?.missing ?? []), ...sources.filter((s) => s.state === 'failed').map((s) => s.title), ...(licensesDown ? ['Licenses'] : [])])]
-  // The services a short read leaves unsure say it best; a short read that
-  // touches no service is named itself.
   const shortReads = sources.filter((s) => s.state === 'stale' || s.state === 'partial').map((s) => s.title).filter((n) => !failed.includes(n))
-  const short = unchecked.filter((n) => !failed.includes(n))
+  const short = [...new Set([...unchecked, ...shortReads])].filter(n => !failed.includes(n))
   const checked = summary?.checked ?? summary
   const scope = board.inventory?.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : board.data && checked ? 'Checked ' + checked : ''
+  const incidents = sources.find(s => s.id === 'incidents')?.feed
   const beside = [failed.length && said(failed, 'not checked'),
-    short.length ? said(short, 'not fully checked', 'services') : shortReads.length && said(shortReads, 'not fully checked'),
-    staleLicenses && 'Licenses not fully checked', others.length && said(others, 'not fully checked')].filter(Boolean).join(' · ')
-  const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses || others.length)
-  if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
+    short.length && said(short, 'not fully checked'),
+    staleLicenses && 'Licenses not fully checked', others.length && said(others, 'not fully checked'),
+    incidents && incidentWarning(incidents)].filter(Boolean).join(' · ')
+  const gaps = [...new Set([...failed, ...short, ...(staleLicenses ? ['Licenses'] : []), ...others])]
+  const missing = gaps.length ? said(gaps, (gaps.length === 1 ? 'was' : 'were') + ' not fully read') : ''
+  const context = { scope, beside, missing }
+  if (loading) return { state: 'checking', title: 'Checking…', ...context }
   const count = rows.filter(row => row.sev !== 'note').length
   // Notes are counted apart, so the number matches the lines it opens onto (UX round 3).
   const notes = rows.length - count
-  const noteWords = notes ? ` and ${notes === 1 ? '1 note' : `${notes} notes`}` : ''
-  if (count) return { state: 'need', title: (count === 1 ? '1 thing needs you' : `${count} things need you`) + noteWords, count, scope, beside }
-  if (rows.length) return { state: 'note', title: rows.length === 1 ? '1 note' : `${rows.length} notes`, scope, beside }
-  if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
-  return { state: 'unsure', title: 'Not fully checked', scope, beside }
+  const noteWords = notes ? ` and ${notes === 1 ? '1 note' : `${number(notes)} notes`}` : ''
+  if (count) return { state: 'need', title: (count === 1 ? '1 thing needs you' : `${number(count)} things need you`) + noteWords, count, ...context }
+  if (rows.length) return { state: 'note', title: rows.length === 1 ? '1 note' : `${number(rows.length)} notes`, ...context }
+  if (clear && !missing) return { state: 'clear', title: '✓ All clear', ...context }
+  return { state: 'unsure', title: 'Not fully checked', ...context }
 }
 
 /**
  * Overview's "needs you" list and its count, worked out once: the side menu's
- * number, the heading and Morning review all read this, so they cannot differ.
+ * number and the heading all read this, so they cannot differ.
  * `extra` holds the rows from other pages (otherPageRows), and `others` the
  * names of those pages not read whole (otherPageReads). `count` is null
  * while a reading is still on its way.

@@ -329,7 +329,7 @@ const DNS_QPS = {
 
 const LICENSE_ALERTS = { status: 'ok', licenses: [] };
 
-// --- daily / security -------------------------------------------------------
+// --- security -------------------------------------------------------
 // /api/hub/health — the three-bucket service rollup (#152).
 //
 // Deliberately NOT three healthy rows. A fixture where every state is the same
@@ -898,6 +898,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/whoami', body: WHOAMI },
   ],
   overview: [
+    { method: 'GET', path: '/api/actions', body: IQ_ACTIONS, required: true },
     { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
     { method: 'GET', path: '/api/csp-audit-count', body: CSP_AUDIT_COUNT },
@@ -917,7 +918,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES },
     { method: 'GET', path: '/api/insights-v2', body: { data: [] } },
   ],
-  daily: [{ method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true }],
   'best-practices': [{ method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES, required: true }],
   visibility: [
     { method: 'GET', path: '/api/visibility-counts', body: VISIBILITY, required: true },
@@ -1125,7 +1125,7 @@ export async function quietElsewhere(page: Page) {
   await page.route('**/api/insights-v2*', (r) => json(r, { data: [] }));
 }
 
-/** Overview with nothing open but what the inventory and the events say: Morning review counts its list. */
+/** Overview with nothing open but what the inventory and the events say. */
 export async function quietOverview(page: Page) {
   await quietElsewhere(page);
   await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [] }));
@@ -1141,7 +1141,7 @@ export async function installBaselineWorld(page: Page): Promise<FixtureSession> 
 // it to replies that called Infoblox (tests/via-line.spec.ts).
 export async function installFixtures(page: Page, pageId: string, { via }: { via?: unknown } = {}): Promise<FixtureSession> {
   const shell = pageId === 'health-report' ? SHELL.map(h => h.path === '/api/vault/write-target' ? { ...h, body: { ...(h.body as object), health_report: true } } : h) : SHELL;
-  const overview = ['daily', 'incidents'].includes(pageId) ? PER_PAGE.overview : [];
+  const overview = pageId === 'incidents' ? PER_PAGE.overview : [];
   const handlers =
     pageId === ALL_PAGES ? [...shell, ...mergedHandlers()] : [...shell, ...overview, ...(PER_PAGE[pageId] ?? [])];
   const unmatched: string[] = [];

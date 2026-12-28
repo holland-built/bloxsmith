@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installFixtures, HAS_FIXTURES, FIXED_NOW } from './page-fixtures';
 
@@ -140,6 +141,7 @@ for (const id of HAS_FIXTURES) {
   test(`page "${id}" body matches its baseline (healthy, faked backend)`, async ({ page }) => {
     const fx = await installFixtures(page, id);
     await page.goto(id === 'dossier' ? `/#${DOSSIER_QUERY}` : `/#${id}`);
+    if (id === 'incidents') await openOverviewDetails(page);
     const main = await readyMain(page);
     if (id === 'dns') {
       // The failures read starts on the first visit to Traffic.
@@ -149,14 +151,18 @@ for (const id of HAS_FIXTURES) {
     }
     if (id === 'overview') {
       await expect(main.locator('.ov-status')).toHaveAttribute('data-verdict', 'need');
-      // The five baseline changes are by automated accounts, so one folded line.
-      await expect(main.locator('.ov-change')).toHaveCount(1);
+      await expect(main.getByRole('heading', { name: 'New since yesterday' })).toBeVisible();
+      await expect(main.locator('a[href="#history"]').first()).toBeVisible();
       // The picked layout keeps saved charts behind a disclosure. Check that
       // opening it still fetches saved views, then capture the initial layout.
       const charts = main.locator('summary').filter({ hasText: 'Charts' });
       await charts.click();
       await expect.poll(() => fx.neverCalled()).not.toContain('GET /api/views');
       await charts.click();
+      await openOverviewDetails(page);
+      await expect(main.locator('[data-panel-id="incidents-soc-queue"]')).toBeVisible();
+      await expect(main.getByRole('heading', { name: /Latest changes/ })).toBeVisible();
+      await main.locator('summary', { hasText: /^Details/ }).click();
       await expect(main.locator('.ov-fold[open]')).toHaveCount(0);
     }
 
@@ -185,7 +191,7 @@ for (const id of HAS_FIXTURES) {
       'a feed is reporting unavailable despite every fixture returning ok',
     ).toHaveCount(0);
 
-    const body = id === 'daily' ? main.locator('.ov-fold[open]') : id === 'incidents' ? main.locator('[data-layout="record"]') : main;
+    const body = id === 'incidents' ? main.locator('[data-layout="record"]') : main;
     await expect(body).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
     const groups: Record<string, string[]> = {
       security: ['Threats', 'Exposure', 'Devices', 'Setup'],

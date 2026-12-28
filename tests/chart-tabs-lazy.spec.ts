@@ -55,8 +55,7 @@ const CHART_TABS: [string, string][] = [
   ['security', 'Security'],
   ['network', 'Addresses'],
   ['dns', 'DNS'],
-  // Incidents opens inside Overview now; its own heading is the h2 below the page's h1.
-  ['incidents', 'Incidents'],
+  ['incidents', 'Needs a look'],
   ['history?view=audit', 'History'],
   ['infra', 'Servers'],
 ];

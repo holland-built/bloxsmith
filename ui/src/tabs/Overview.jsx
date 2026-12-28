@@ -12,7 +12,12 @@ import { DataTable } from '../components/DataTable.jsx'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import AlsoToday from './overview/AlsoToday.jsx'
-import Briefing from './overview/Briefing.jsx'
+import { useProblemList } from './overview/useProblemList.js'
+import Problems from './overview/Problems.jsx'
+import NewSinceYesterday from './overview/NewSinceYesterday.jsx'
+import { ShareButtons, PaperCopy } from './overview/Share.jsx'
+import { overviewSections } from './overview/share.js'
+import Recent from './overview/Recent.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
@@ -59,14 +64,13 @@ const n0 = (v) => (typeof v === 'number' ? v.toLocaleString() : '—')
 const seenDay = (t) => new Date(t * 1000).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
 const TONE_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note' }
 
-const Incidents = lazy(() => import('./Incidents.jsx'))
-const Daily = lazy(() => import('./Daily.jsx'))
+const SuggestedActions = lazy(() => import('./SuggestedActions.jsx'))
 
-export default function Overview({ onOpenSettings }) {
-  const [, repeat] = usePageRequest()
+export default function Overview() {
+  const [params, repeat] = usePageRequest()
   const destination = location.hash.split('?')[0]
-  const morning = destination === '#daily'
   const incidents = destination === '#incidents'
+  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   const watches = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
   const pending = watches.data?.proposals?.length
   const licenses = useApi('/api/csp/license-alerts', { firstRows: true, poll: 30000 })
@@ -77,9 +81,7 @@ export default function Overview({ onOpenSettings }) {
   const inc = useApi('/api/incidents', { firstRows: true, poll: incidents ? 20000 : 60000, waitForRefetch: true })
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
-  // first's result instead of fetching 294KB again. Morning review reads these
-  // two from here too, so opening it fetches nothing twice and a failed
-  // refresh reaches it.
+  // first's result instead of fetching 294KB again.
   const data = useApi('/api/data', { firstRows: true, poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
   // Each is retried from its own line in the list, which waits for the answer.
   const sec = useApi('/api/hub/security', { firstRows: true, poll: 30000, waitForRefetch: true })
@@ -101,52 +103,61 @@ export default function Overview({ onOpenSettings }) {
   const offline = board.inventory.hosts.filter(h => statusBucket(h.status) === 'offline')
   const list = overviewList({ board, services, licenses, summary, others: otherPageReads(elsewhere),
     extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data, offline }) })
+  const problems = useProblemList(list, inc)
   const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
     ? 'licenses not checked'
-    : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
+    : licenses.error ? 'licenses not fully checked' : n0(licenses.data?.licenses?.length) + ' licenses'
+  const sections = () => overviewSections(board, list, problems, audit)
   return (
     <div className="ov-calm">
-      <Briefing key={incidents ? 'incidents' : 'briefing'} board={board} list={list}
-        incidentDetails={incidents && <Suspense fallback={<Skeleton h={220} />}>
-          <Incidents incApi={inc} />
-        </Suspense>} />
-      {pending > 0 && <a className="text-link underline" href="#security?tab=suggestions">Website suggestions · {pending} {pending === 1 ? 'list' : 'lists'} to review</a>}
-      <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint={list.count ? `${list.count.toLocaleString()} ${list.count === 1 ? 'thing' : 'things'} to look at` : 'New problems, capacity and security'} initiallyOpen={morning}>
-        <Suspense fallback={<Skeleton h={220} />}>
-          <Daily onOpenSettings={onOpenSettings} data={data} sec={sec} list={list} />
-        </Suspense>
-      </Fold>
+      <PaperCopy sections={sections} />
+      <NewSinceYesterday board={board} list={list} audit={audit} />
+      <Problems board={board} list={problems} />
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">
         <Rest board={board} dns={dns} health={health} threats={threats} />
       </Fold>
-      <Fold title="Details" hint={[summary.checked, ...summary.missing.map(name => name + ' not checked'), licenseHint].filter(Boolean).join(', ')}>
-        <Details board={board} services={services} licenses={licenses} />
+      <Fold title="Details" params={params} repeat={repeat} hint={[summary.checked, ...summary.missing.map(name => name + ' not checked'), licenseHint].filter(Boolean).join(', ')}>
+        <ShareButtons key={problems.scope} ready={problems.count != null} sections={sections} />
+        <Suspense fallback={<Skeleton h={120} />}>
+          <SuggestedActions />
+        </Suspense>
+        {pending > 0 && <a className="text-link underline" href="#security?tab=suggestions">Website suggestions · {n0(pending)} {pending === 1 ? 'list' : 'lists'} to review</a>}
+        <Recent />
+        <Details audit={audit} board={board} services={services} licenses={licenses} />
       </Fold>
     </div>
   )
 }
 
-function Fold({ title, hint, initiallyOpen, children }) {
-  // Morning review opens only on request. Charts and Details remember their state.
+function Fold({ title, hint, params, repeat, children }) {
   const ref = useRef(null)
+  const key = 'overview.' + title
+  const [open, setOpen] = useState(() => {
+    if (params && /^#(daily|incidents)(?:\?|$)/.test(location.hash)) return false
+    try { return localStorage.getItem(key) === 'open' } catch { return false }
+  })
+  // Only react to navigation. SuggestedActions consumes its ID with
+  // replaceState, which must not close the drawer on the next refresh.
   useEffect(() => {
-    if (!initiallyOpen) return
+    if (!params) return
+    const page = location.hash.split('?')[0]
+    if (page !== '#daily' && page !== '#incidents') return
+    const action = page === '#incidents' && !!params.action
+    setOpen(action)
+    if (!action) {
+      window.scrollTo(0, 0)
+      return
+    }
     const frame = requestAnimationFrame(() => {
       ref.current?.focus()
       ref.current?.scrollIntoView({ block: 'center' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [initiallyOpen])
-  const key = 'overview.' + title
-  const [open, setOpen] = useState(() => {
-    if (initiallyOpen !== undefined) return initiallyOpen
-    try { return localStorage.getItem(key) === 'open' } catch { return false }
-  })
+  }, [params, repeat])
   return <details className="ov-fold" open={open} onToggle={e => {
     const next = e.currentTarget.open
     if (next === open) return
     setOpen(next)
-    if (initiallyOpen !== undefined) return
     try { localStorage.setItem(key, next ? 'open' : 'closed') } catch { /* storage disabled */ }
   }}>
     <summary ref={ref}>{title}<small>{hint}</small></summary>
@@ -154,8 +165,7 @@ function Fold({ title, hint, initiallyOpen, children }) {
   </details>
 }
 
-function Details({ board, services, licenses }) {
-  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+function Details({ audit, board, services, licenses }) {
   const failed = board.sources.filter(s => ['failed','partial','stale'].includes(s.state))
   const aged = securityWords({ services, security: { readAt: board.security?.readAtRef?.current, stale: board.security?.stale } })
   const [retried, setRetried] = useState(null)
@@ -245,7 +255,7 @@ function Strip({ issues, state, v, days = 10 }) {
     <div className="ov-strip">
       {cells.map((c) => (
         <Tip key={c.start} className={`ov-day ${c.sev ?? 'none'}`}
-          tip={c.sev == null ? `${seenDay(c.start)}: nothing on record` : `${DAY_WORD[c.sev] ?? ''}${seenDay(c.start)}: ${c.n ? `${c.n} open` : 'nothing open'}${c.today && state?.meta ? ` · ${state.meta}` : ''}`}>
+          tip={c.sev == null ? `${seenDay(c.start)}: nothing on record` : `${DAY_WORD[c.sev] ?? ''}${seenDay(c.start)}: ${c.n ? `${n0(c.n)} open` : 'nothing open'}${c.today && state?.meta ? ` · ${state.meta}` : ''}`}>
           <span className="sr-only">{DAY_WORD[c.sev ?? 'none']}{seenDay(c.start)}</span>
         </Tip>
       ))}
@@ -283,7 +293,7 @@ function ServiceBoard({ board }) {
         <tbody>
           {board.board.map((b) => (
             <tr key={b.name} data-board-row={b.name}>
-              <th scope="row"><a href={b.href}>{b.name}</a></th>
+              <th scope="row">{b.href ? <a href={b.href}>{b.name}</a> : b.name}</th>
               <td>{b.measure && <div className="text-muted">{b.measure}{b.scope && ` · ${b.scope}`}</div>}<IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
             </tr>
           ))}

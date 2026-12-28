@@ -27,43 +27,38 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     const phase = process.env.BADGE_SHOTS_PHASE;
-    for (const place of ['incidents', 'dossier']) {
-      if (place === 'dossier') await dossier(page);
-      else {
-        await page.goto('/#incidents');
-        await expect(page.getByText('Critical', { exact: true }).first()).toBeVisible();
-      }
-      await page.waitForLoadState('networkidle');
-      if (phase !== 'before') await expect(page.locator('.astryx-badge').first()).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      if (phase) await page.screenshot({ path: `/private/tmp/astryx-badges-shots/${phase}-${theme}-${width}-${place}.png`, fullPage: true });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      if (phase !== 'before') {
-        await expect(page.locator('.astryx-badge').first()).toBeVisible();
-        const pairs = await page.locator('.ax-badge').evaluateAll(elements => {
-          const rgb = (value: string) => (value.match(/[\d.]+/g) || []).map(Number);
-          const luminance = (value: number[]) => value.slice(0, 3).map(n => {
-            n /= 255;
-            return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
-          }).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
-          const background = (el: Element | null): number[] => {
-            if (!el) return [255, 255, 255];
-            const own = rgb(getComputedStyle(el).backgroundColor);
-            const alpha = own[3] ?? 1;
-            const behind = alpha < 1 ? background(el.parentElement) : own;
-            return own.slice(0, 3).map((n, i) => n * alpha + behind[i] * (1 - alpha));
-          };
-          return elements.map(el => {
-            const fg = rgb(getComputedStyle(el).color);
-            const bg = background(el);
-            const a = luminance(fg), b = luminance(bg);
-            return { text: el.textContent?.trim(), fg, bg,
-              ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), minimum: 4.5 };
-          });
+    const place = 'dossier';
+    await dossier(page);
+    await page.waitForLoadState('networkidle');
+    if (phase !== 'before') await expect(page.locator('.astryx-badge').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    if (phase) await page.screenshot({ path: `/private/tmp/astryx-badges-shots/${phase}-${theme}-${width}-${place}.png`, fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (phase !== 'before') {
+      await expect(page.locator('.astryx-badge').first()).toBeVisible();
+      const pairs = await page.locator('.ax-badge').evaluateAll(elements => {
+        const rgb = (value: string) => (value.match(/[\d.]+/g) || []).map(Number);
+        const luminance = (value: number[]) => value.slice(0, 3).map(n => {
+          n /= 255;
+          return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
+        }).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
+        const background = (el: Element | null): number[] => {
+          if (!el) return [255, 255, 255];
+          const own = rgb(getComputedStyle(el).backgroundColor);
+          const alpha = own[3] ?? 1;
+          const behind = alpha < 1 ? background(el.parentElement) : own;
+          return own.slice(0, 3).map((n, i) => n * alpha + behind[i] * (1 - alpha));
+        };
+        return elements.map(el => {
+          const fg = rgb(getComputedStyle(el).color);
+          const bg = background(el);
+          const a = luminance(fg), b = luminance(bg);
+          return { text: el.textContent?.trim(), fg, bg,
+            ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), minimum: 4.5 };
         });
-        console.log(`${theme} ${width} ${place} contrast: ${JSON.stringify(pairs)}`);
-        for (const pair of pairs) expect(pair.ratio, JSON.stringify(pair)).toBeGreaterThanOrEqual(pair.minimum);
-      }
+      });
+      console.log(`${theme} ${width} ${place} contrast: ${JSON.stringify(pairs)}`);
+      for (const pair of pairs) expect(pair.ratio, JSON.stringify(pair)).toBeGreaterThanOrEqual(pair.minimum);
     }
     const referenceDir = process.env.BADGE_REFERENCE_PATH;
     if (phase === 'after' && referenceDir) {
@@ -110,8 +105,8 @@ for (const outcome of ['loaded', 'failed']) {
       if (outcome === 'failed') await route.abort('failed');
       else await route.continue();
     });
-    await page.goto('/#incidents');
-    const badge = page.locator('.ax-badge').filter({ hasText: /^Critical$/ }).first();
+    await dossier(page);
+    const badge = page.locator('.ax-badge').filter({ hasText: /^Phishing$/ }).first();
     await expect(page.locator('.ax-badge-plain').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const before = (await badge.boundingBox())!;
@@ -127,8 +122,6 @@ for (const outcome of ['loaded', 'failed']) {
     await expect(place).toBeFocused();
     const after = (await badge.boundingBox())!;
     for (const axis of ['width', 'height'] as const) expect(after[axis]).toBeCloseTo(before[axis], 1);
-    await expect(badge).toHaveText('Critical');
-    await dossier(page);
-    await expect(page.locator('.ax-badge').filter({ hasText: /^Phishing$/ })).toBeVisible();
+    await expect(badge).toHaveText('Phishing');
   });
 }

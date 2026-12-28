@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -36,6 +37,7 @@ test('Resolve on an IQ action carries the token, so a token deployment accepts i
     route.request().method() === 'POST' ? tokenServer(seen, { ok: true })(route) : route.fallback());
 
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await page.getByRole('button', { name: 'Resolve', exact: true }).first().click();
   expect(seen).toEqual([]); // the review comes first; only its own button sends
   await page.getByRole('dialog').getByRole('button', { name: 'Resolve this incident' }).click();

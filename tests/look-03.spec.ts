@@ -51,8 +51,9 @@ test('real threat counts stand beside "Security service status unknown" and thei
   await expect(reading(page)).toHaveText(/^Security service status unknown\. Events last read at \d{1,2}:\d{2} [AP]M\.$/);
   await expect(page.locator('main')).not.toContainText('Security not checked');
   const events = page.locator('[data-problem="security"]');
-  await expect(events).toContainText('3 critical or high security events');
-  await expect(events.getByRole('link')).toHaveAttribute('href', '#security?severity=high');
+  await expect(events).toContainText('3 events');
+  await events.locator('th button').click();
+  await expect(events.locator('a[href="#security?severity=high"]').first()).toHaveAttribute('href', '#security?severity=high');
   const day = page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText('Security', { exact: true }) }).locator('.ov-day').last();
   await expect(day).toHaveClass(/\bcrit\b/);
 });
@@ -74,7 +75,7 @@ test('an unrelated refresh does not make the event reading look newer', async ({
   await expect.poll(() => healthReads).toBeGreaterThan(before);
   await expect(reading(page)).toContainText('The last check for events failed.', SLOW);
   await expect(reading(page)).toContainText(`Events last read at ${at}.`);
-  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 events');
 });
 
 // The server answers HTTP 200 with availability "error" when Infoblox refuses the events.
@@ -95,7 +96,7 @@ test('a refresh answered 200 with an error keeps the last good events, but not f
   for (let i = 0; i < 10; i++) await page.clock.runFor(30_000);
   await expect.poll(() => failed).toBeGreaterThan(0);
   await expect(reading(page)).toHaveText(`Security service status unknown. Events last read at ${at}. The last check for events failed.`, SLOW);
-  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 events');
   await expect(securityDay(page)).toHaveClass(/\bcrit\b/);
   // The same line as any other reading: which one, why, and one retry.
   const line = page.locator('[data-failed-source="security"]');
@@ -158,7 +159,7 @@ test('a failed event read says Security could not be read, and Try again recover
   await expect(reading(page)).toHaveText('Security service status unknown.');
   fail = false;
   await row.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events', SLOW);
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 events', SLOW);
   await expect(row).toHaveCount(0);
 });
 

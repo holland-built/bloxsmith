@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Page } from '@playwright/test';
@@ -26,6 +27,7 @@ const ACTION = 'Baseline suspicious domain';
 
 async function openDrawerByKeyboard(page: Page) {
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const row = page.getByRole('button', { name: ACTION });
   await expect(row).toBeVisible();
   await row.focus();

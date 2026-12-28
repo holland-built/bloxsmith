@@ -67,23 +67,6 @@ test('Network: the headline and the table agree with Status', async ({ page }) =
   }
 });
 
-test('Daily: the network count is the red band, and opens Network at it', async ({ page }) => {
-  await page.goto('/#daily');
-  // The Networks tile holds the number.
-  const row = page.locator('[data-daily-tile="subnets"]');
-  await expect(row).toBeVisible({ timeout: 20_000 });
-  // One: 91. It counted 88 as well, from 85, until 2026-10-04.
-  await expect(row.getByText('1', { exact: true })).toBeVisible();
-  await expect(row.getByText('2', { exact: true })).toHaveCount(0);
-
-  await row.getByRole('link', { name: 'Networks', exact: true }).click();
-  await expect(page).toHaveURL(/#network\?minUtil=90&links=1$/);
-  // And the list it opens holds that one subnet and not the 88% one.
-  const rows = page.locator('[data-panel-id="network-exhaustion"] tr[data-list-row]');
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('10.0.91.0');
-});
-
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('overview.Details', 'open');

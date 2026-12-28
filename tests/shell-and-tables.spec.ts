@@ -44,10 +44,10 @@ test('the Search result page follows a new search', async ({ page }) => {
 
 // What a keyboard reaches is each row's own button, laid over its first cell; the ring is on the row.
 test('the button that opens a row covers its cell, and the whole row shows the focus', async ({ page }) => {
-  await installFixtures(page, 'daily');
+  await installFixtures(page, 'assets');
   await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#daily');
-  const row = page.locator('[data-panel-id="daily-top-capacity-risks"] tbody tr').first();
+  await page.goto('/#assets');
+  const row = page.locator('[data-panel-id="assets-list"] tbody tr').first();
   const open = row.locator('[data-row-open]');
   await expect(open).toBeAttached();
   const [c, b] = await Promise.all([open.locator('..').boundingBox(), open.boundingBox()]);

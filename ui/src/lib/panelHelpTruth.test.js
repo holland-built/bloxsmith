@@ -77,7 +77,7 @@ import { fileURLToPath } from 'node:url'
 import { PANEL_HELP } from './panelHelp.js'
 
 const SRC_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const SCAN_DIRS = ['tabs', 'components']
+const SCAN_DIRS = ['tabs', 'tabs/overview', 'components']
 
 // Comments are stripped so a comment can never stand in as evidence: several of
 // these files discuss `onClick` and `<input>` in prose, and a doc comment
@@ -222,11 +222,15 @@ const FIRED = firings()
 test('scanner sanity: the files, the panel homes and the rules all found something', () => {
   assert.ok(FILES.length > 10, `expected to scan tabs and components, found ${FILES.length} files`)
   assert.ok(HOMES.size > 50, `expected to locate the app's panelIds, found ${HOMES.size}`)
-  assert.ok(
-    FIRED.length >= 13,
-    `only ${FIRED.length} claim/panel pairs matched — a rule has stopped firing, so it is ` +
-      'no longer checking anything. Fix the rule rather than deleting it.',
-  )
+  // Pin each remaining promise so a new match cannot mask a lost one.
+  const expected = [
+    ['network-overlaps', 'assets-coverage', 'assets-list'],
+    ['network-dhcp-leases'],
+    ['license-inventory', 'network-exhaustion', 'security-ctem-exposure', 'security-asset-risk', 'assets-list'],
+  ]
+  expected.forEach((ids, i) => {
+    for (const id of ids) assert.ok(FIRED.some(hit => hit.rule === RULES[i] && hit.id === id), id)
+  })
 })
 
 test('every rule still matches at least one entry', () => {

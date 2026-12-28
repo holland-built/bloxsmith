@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld, installFixtures } from './page-fixtures';
@@ -7,7 +8,7 @@ import { dataPayload, installBaselineWorld, installFixtures } from './page-fixtu
 // numbers and small row actions readable with nothing on top of anything else.
 
 const NARROW = [1024];
-const TABLE_PAGES = ['network', 'dns', 'incidents', 'security', 'audit', 'daily', 'assets', 'infra'];
+const TABLE_PAGES = ['network', 'dns', 'incidents', 'security', 'audit', 'assets', 'infra'];
 
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -132,6 +133,7 @@ test('Incidents: a long action title stays inside its panel, uncut', async ({ pa
     ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, availability: 'ok', actions: [{ id: 'long-1', title, priority: 'high', status: 'active', type: 'investigation', last_activity: new Date().toISOString() }] }) })
     : r.fallback()));
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const btn = page.locator('[data-panel-id="incidents-soc-queue"] tbody button', { hasText: 'Investigate repeated' }).first();
   await expect(btn).toBeAttached({ timeout: 20_000 });
   await btn.scrollIntoViewIfNeeded();

@@ -56,7 +56,7 @@ export function inboxRows({ hosts, zones, incidents, signals, sec }) {
     // The server's group message starts with its count ("11 dns ttl anomaly");
     // one that does not still gets it, so the row never loses the number.
     if (text !== own[0]?.message && !/^\d/.test(text)) text = `${i.count} ${text}`
-    rows.push({ key: i.key || i.category, entity: i.entity_type, sev: i.severity === 'crit' ? 'crit' : i.severity === 'info' ? 'note' : 'warn', title: i.category === ZONES && badZones ? zonesTitle : plainMessage(text).replace(/^\d+/, (n) => fmt(n)), sub: '', ...(FIX[i.category] ?? { href: '#incidents', ask: '' }) })
+    rows.push({ key: i.key || i.category, entity: i.entity_type, sev: i.severity === 'crit' ? 'crit' : i.severity === 'info' ? 'note' : 'warn', title: i.category === ZONES && badZones ? zonesTitle : plainMessage(text).replace(/^\d+/, (n) => fmt(n)), sub: '', ...(FIX[i.category] ?? { href: null, ask: '' }) })
   }
   // Critical first, then warnings, then notes (minor items such as unsigned
   // public zones, which the owner rates as low priority).
@@ -103,7 +103,8 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
   if (down.length) {
     const { h, name, since, seen } = down[0]
-    const time = { since, seen, offline: true, longest: longestOf(down.map(({ since }) => since), board.inventory.totals?.hosts > hosts.length) }
+    const time = { since, seen, offline: true,
+      affected: down.map(({ h, name }) => ({ name, href: itemHref({ kind: 'server', value: h.name || h.ip, id: h.id, ip: h.ip }) })), longest: longestOf(down.map(({ since }) => since), board.inventory.totals?.hosts > hosts.length) }
     const title = offlineTitle(down.map(({ h }) => h))
     if (down.length === 1 && (h.name || h.ip)) item(0, 'server', name, h, title, h.ip || h.status, 'crit', seen, time)
     else add(0, { key: 'servers-offline', title, sub: named(down.map(({ name }) => name), 4), sev: 'crit', ...time, href: downHref(hosts), action: 'Open servers' })
@@ -115,7 +116,9 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   for (const e of events) { const d = e.qname || e.threat_indicator; seen.set(d, (seen.get(d) ?? 0) + 1) }
   const top = [...seen].sort((a, b) => b[1] - a[1]).map(([d]) => d)
   const domains = top.length > 3 ? `${top.slice(0, 3).join(', ')} and ${fmt(top.length - 3)} more` : top.join(', ')
-  const secTime = { oldest: pastSeconds(board.events?.severe_since, now), cut: board.events?.truncated === true }
+  const secTime = { affected: top.filter(Boolean).map(name => ({ name, href: '#dossier?q=' + encodeURIComponent(name) })), eventCount: Number.isFinite(board.events?.counts?.critical + board.events?.counts?.high)
+    ? board.events.counts.critical + board.events.counts.high : events.length || null,
+    criticalCount: board.events?.counts?.critical, oldest: pastSeconds(board.events?.severe_since, now), cut: board.events?.truncated === true }
   const crit = events.some(e => /critical/i.test(e.severity))
   if (events.length && !problems.some(r => r.key === 'security')) {
     add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', high: true, ...secTime,
@@ -125,30 +128,33 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if (use.state === 'ok') continue
     const value = n.addr + '/' + n.cidr
     item(use.state === 'crit' ? 2 : 3, 'network', value, n, value + ' is ' + use.pct + '% full',
-      [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id], { network: n, use })
+      [n.name, use.known && fmt(use.free) + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id], { network: n, use })
   }
   // Zones that share an issue are one line for it, each zone a link beside its
   // view; a zone with two shared issues is on both lines. An issue only one
   // zone has stays on that zone's own line.
   const bad = zonesWithIssues(zones)
   const same = new Map()
-  for (const z of bad) for (const issue of z.issues) same.set(issue, [...same.get(issue) ?? [], z])
+  for (const z of bad) for (const issue of new Set(z.issues)) {
+    if (!same.has(issue)) same.set(issue, [])
+    same.get(issue).push(z)
+  }
   for (const [issue, zs] of same) {
     if (zs.length > 1) add(3, { key: 'zones:' + issue, title: zonesTitle(zs.length, issue), sub: issue.replace(/Neg-TTL/g, 'negative TTL') + ' on each zone', sev: 'warn',
       seen: oldest(zs.map((z) => board.firstSeen?.[z.id])), href: FIX[ZONES].href, action: 'Open in DNS',
-      zones: zs.map((z) => ({ name: noDot(z.fqdn), view: z.view, href: itemHref({ kind: 'zone', value: z.fqdn, id: z.id, view: z.view }) })) })
+      zones: zs.map((z) => ({ id: z.id, name: noDot(z.fqdn), view: z.view, href: itemHref({ kind: 'zone', value: z.fqdn, id: z.id, view: z.view }) })) })
   }
   for (const z of bad) {
     const own = z.issues.filter((issue) => same.get(issue).length === 1)
-    if (own.length) item(3, 'zone', z.fqdn, z, noDot(z.fqdn), own.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
+    if (own.length) item(3, 'zone', z.fqdn, z, noDot(z.fqdn), own.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id], { zone: z })
   }
   for (const r of extra) add(r.sev === 'crit' ? 1 : 3, r)
   for (const r of problems) {
     // Informational incidents belong here too.
     if ((r.key === 'hosts-offline' && down.length) ||
-        (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
+        ((r.found?.category ?? r.key) === ZONES && bad.length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
-    // `window` keeps what the count covers ("in the latest 5,000 events") for Morning review.
+    // `window` keeps what the count covers ("in the latest 5,000 events").
     // The security line counts critical or high events only, so it is high.
     const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), ...secTime, window: r.sub, high: true } : {}
     add(r.sev === 'note' ? 4 : r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
@@ -181,8 +187,8 @@ export function otherPageReads({ connectors, setup, insights } = {}) {
   const short = (feed, whole) => feed && (feed.error || !feed.data || !whole(feed.data))
   return [
     short(connectors, (d) => d.availability !== 'error' && !d.truncated && Array.isArray(d.connectors) && !d.connectors.some((c) => c.state === 'unknown')) && 'Device connections',
-    short(setup, (d) => d.checks?.length > 0 && !d.checks.some((c) => c.severity === 'high' && !['problem', 'passed'].includes(c.status))) && 'Setup check',
-    short(insights, (d) => !d.unavailable && Array.isArray(d.data)) && 'Threat insights',
+    short(setup, (d) => !d.truncated && d.availability !== 'error' && d.checks?.length > 0 && !d.checks.some((c) => c.severity === 'high' && !['problem', 'passed'].includes(c.status))) && 'Setup check',
+    short(insights, (d) => !d.unavailable && d.availability !== 'error' && !d.truncated && Array.isArray(d.data) && !(d.total > d.data.length)) && 'Threat insights',
   ].filter(Boolean)
 }
 
@@ -196,7 +202,7 @@ export function otherPageRows({ connectors, setup, insights, offline = [] } = {}
   const rows = []
   const syncs = (state) => (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === state)
   const failing = syncs('failing'), partly = syncs('partial'), broken = [...failing, ...partly], counted = broken.length
-  if (counted) rows.push({ key: 'device-syncs', sev: 'warn', failed: true, seen: oldest(broken.map((c) => c.first_seen)),
+  if (counted) rows.push({ key: 'device-syncs', affected: broken.map(c => ({ name: c.name || c.type || 'No name', id: c.id, status: c.state, seen: c.first_seen })), failing: failing.length, sev: 'warn', failed: true, seen: oldest(broken.map((c) => c.first_seen)),
     title: `${fmt(counted)} device ${counted === 1 ? 'sync' : 'syncs'}${failing.length && partly.length ? `: ${fmt(failing.length)} failing, ${fmt(partly.length)} partly working` : failing.length ? ' failing' : ' partly working'}`,
     sub: named(broken.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
   // Offline hosts the inventory lists have lines of their own. The setup check's
@@ -204,11 +210,14 @@ export function otherPageRows({ connectors, setup, insights, offline = [] } = {}
   const listed = new Set(offline.map((h) => h.id).filter(Boolean))
   const covered = (c) => c.id === 'hosts-down' && c.items?.length > 0 && c.items.every((it) => it.id && listed.has(it.id))
   const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high' && !covered(c))
-  if (high.length) rows.push({ key: 'setup-high', sev: 'warn', high: true, seen: oldest(high.map((c) => setup.first_seen?.[c.id])), title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
+  if (high.length) rows.push({ key: 'setup-high', affected: high.map(c => ({ name: c.title, id: c.id, seen: setup.first_seen?.[c.id] })), sev: 'warn', high: true, seen: oldest(high.map((c) => setup.first_seen?.[c.id])), title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
   const opened = open.map((i) => pastSeconds(i.date_created))
-  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', since: oldest(opened), longest: longestOf(opened, insights.total > insights.data.length), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
+  if (open.length) rows.push({ key: 'insights-critical',
+    affected: open.map(i => ({ name: i.name || 'No name', kind: [i.threat_properties].flat()[0] || i.description, // as Security groups them
+      id: i.insight_id })),
+    sev: 'crit', since: oldest(opened), longest: longestOf(opened, insights.total > insights.data.length), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
     sub: named(open.map((i) => i.name || 'No name')), href: '#security?tab=threats', action: 'Open insights' })
   return rows
 }
@@ -226,22 +235,4 @@ function problemLink(r, hosts) {
   const svc = String(r.key).startsWith('svc-') ? String(r.key).slice(4) : null
   if (svc) return { href: `#infra?service=${encodeURIComponent(svc)}&status=down`, action: 'Open servers' }
   return r.href ? { href: r.href, action: r.action && r.action !== 'Open' ? r.action.replace(/^View /, 'Open ') : 'Open' } : { href: null, action: 'Open issue' }
-}
-
-/**
- * The Overview list folded to `limit` lines. Critical lines and lines marked
- * `high` always show, however many there are, and the other lines fill the
- * places left, in order (UX round 4: "Show 2 more" hid two high setup
- * problems). A line marked `failed` (something is not working now) always
- * shows too, on top of the limit, so it never pushes the grouped zones behind
- * the fold (UX round 5). The lines shown keep the list's order.
- */
-export function foldProblems(rows, limit) {
-  const list = Array.isArray(rows) ? rows : []
-  const first = (r) => r.sev === 'crit' || r.high === true
-  const failed = (r) => !first(r) && r.failed === true
-  const top = list.filter(first)
-  const rest = list.filter((r) => !first(r) && !failed(r))
-  const kept = new Set([...top, ...list.filter(failed), ...rest.slice(0, Math.max(0, limit - top.length))])
-  return { shown: list.filter((r) => kept.has(r)), hidden: list.filter((r) => !kept.has(r)) }
 }

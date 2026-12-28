@@ -14,6 +14,7 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   }))
   await page.route('**/api/data*', r => r.fulfill({json:{...data,zones}}))
   await page.goto('/#overview')
+  await page.locator('summary', { hasText: /^Details/ }).click()
   // The baseline's five changes are all by an automated account, so they fold into one line.
   await expect(page.locator('.ov-change')).toHaveCount(1)
   await expect(page.locator('.ov-change[data-automatic]')).toContainText('5 changes since')
@@ -21,7 +22,7 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   // event sits inside the one security line, not a line of its own. The
   // baseline's failing device sync is one of them; its high setup problem is
   // the offline host already listed, so it is not counted twice.
-  await expect(page.locator('.ov-status')).toContainText('7 things need you')
+  await expect(page.locator('.ov-status')).toContainText('7 problems')
   await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('7')
   await expect(page.locator('#calm-time')).toContainText('Updated')
   await page.evaluate(() => document.fonts.ready)

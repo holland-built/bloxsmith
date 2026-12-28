@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 
 // Seven panels across five tabs used to render a backend-reported FAILURE
@@ -36,59 +37,6 @@ function dataPayload(overrides: {
   };
 }
 
-// ---------- 1. Daily → Security Today (hub/security availability) ----------
-
-test.describe('Daily → Security Today panel (threat-event feed)', () => {
-  const DEAD = {
-    events: [], counts: { critical: 0, high: 0, medium: 0, low: 0 }, blocked: 0, logged: 0, total: 0,
-    availability: 'error', reason: 'Threat event information is unavailable',
-  };
-  const EMPTY_OK = {
-    events: [], counts: { critical: 0, high: 0, medium: 0, low: 0 }, blocked: 0, logged: 0, total: 0,
-    availability: 'ok',
-  };
-
-  test('dead feed shows unavailable wording, not zeroed chips', async ({ page }) => {
-    await page.route('**/api/hub/security*', (route) => fulfillJson(route, DEAD));
-    await page.goto('/#daily');
-    const card = page.locator('text=Security, last hour').locator('..').locator('..');
-    await expect(card.getByText(/Couldn't load threat information/i)).toBeVisible();
-    await expect(card.getByText('critical', { exact: true })).toHaveCount(0);
-  });
-
-  test('genuinely empty feed still renders the zeroed chip grid', async ({ page }) => {
-    await page.route('**/api/hub/security*', (route) => fulfillJson(route, EMPTY_OK));
-    await page.goto('/#daily');
-    const card = page.locator('text=Security, last hour').locator('..').locator('..');
-    await expect(card.getByText(/Couldn't load threat information/i)).toHaveCount(0);
-    await expect(card.getByText('critical', { exact: true })).toBeVisible();
-  });
-});
-
-// ---------- 2. Daily → Open Issues (per-feed _meta on IssueKpis) ----------
-
-test.describe('Daily → Open Issues panel (hosts feed, one of three KPI rows)', () => {
-  test('hosts feed error shows "unavailable" on that row only, not a 0 count', async ({ page }) => {
-    await page.route('**/api/data*', (route) =>
-      fulfillJson(route, dataPayload({ hosts: [], meta: { hosts: 'error' } })),
-    );
-    await page.goto('/#daily');
-    const hostsRow = page.locator('[data-daily-tile="hosts"]');
-    await expect(hostsRow.getByText('unavailable', { exact: true })).toBeVisible();
-    await expect(hostsRow.getByText('0', { exact: true })).toHaveCount(0);
-  });
-
-  test('hosts feed empty shows a real 0, not "unavailable"', async ({ page }) => {
-    await page.route('**/api/data*', (route) =>
-      fulfillJson(route, dataPayload({ hosts: [], meta: { hosts: 'empty' } })),
-    );
-    await page.goto('/#daily');
-    const hostsRow = page.locator('[data-daily-tile="hosts"]');
-    await expect(hostsRow.getByText('unavailable', { exact: true })).toHaveCount(0);
-    await expect(hostsRow.getByText('0', { exact: true })).toBeVisible();
-  });
-});
-
 // ---------- 3. Incidents → SOC Queue (FetchActions availability) ----------
 
 test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
@@ -98,23 +46,28 @@ test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
   test('dead feed shows unavailable wording, not "No suggested actions"', async ({ page }) => {
     await page.route('**/api/actions*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
     await expect(card.getByText(/Couldn't load suggested actions/i)).toBeVisible();
     await expect(card.getByText(/no suggested actions/i)).toHaveCount(0);
   });
 
-  test('genuinely empty tenant still renders "No suggested actions"', async ({ page }) => {
+  test('a successful empty read draws no suggested actions box', async ({ page }) => {
+    const read = page.waitForResponse(/\/api\/actions$/);
     await page.route('**/api/actions*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
-    await expect(card.getByText(/no suggested actions/i)).toBeVisible();
+    await read;
+    await expect(page.getByText('Checking suggested actions…')).toHaveCount(0);
+    await expect(card).toHaveCount(0);
     await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 });
 
-// ---------- 4. Incidents → Triage (signals_degraded) ----------
+// ---------- 4. Needs a look (signals_degraded) ----------
 
-test.describe('Incidents → Triage panel (signals_degraded)', () => {
+test.describe('Needs a look (signals_degraded)', () => {
   const DEGRADED = {
     incidents: [], snoozes: {}, signals: [], signals_total: 0, signals_truncated: false,
     _meta: { subnets: 'error', zones: 'ok', leases: 'ok' }, signals_degraded: true,
@@ -127,17 +80,18 @@ test.describe('Incidents → Triage panel (signals_degraded)', () => {
   test('degraded read never claims metrics are within normal thresholds', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, DEGRADED));
     await page.goto('/#incidents');
-    const card = page.locator('text=Open incidents').locator('..').locator('..');
-    await expect(card.getByText(/check could not be completed/i)).toBeVisible();
-    await expect(card.getByText(/no issues detected/i)).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    await expect(card.locator('[data-beside]')).toContainText(/Incidents.*not fully checked/i);
+    await expect(card).toContainText('Could not read subnets.');
+    await expect(card.getByText(/0 findings|all clear/i)).toHaveCount(0);
   });
 
-  test('a genuinely clean read still renders the all-clear message', async ({ page }) => {
+  test('a clean incident read carries no incident warning', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
-    const card = page.locator('text=Open incidents').locator('..').locator('..');
-    await expect(card.getByText(/Nothing needs attention right now\./)).toBeVisible();
-    await expect(card.getByText(/check could not be completed/i)).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    await expect(card.getByRole('status').first()).toHaveText(/^(?!Checking).+/);
+    await expect(card).not.toContainText(/Incidents.*not (fully )?checked/i);
   });
 });
 

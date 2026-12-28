@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -15,6 +16,7 @@ for (const [id, label] of Object.entries(labels)) test(`IQ status ${id}`, async 
     return r.fulfill({ status: 502, json: { outcome: 'unknown', ok: false } });
   });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const panel = page.locator('[data-panel-id="incidents-soc-queue"]');
   await expect(panel).toContainText(closed ? '0 open · 1 closed' : '1 open · 0 closed');
   await expect(panel.locator('tbody')).toContainText(label);

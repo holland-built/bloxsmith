@@ -1,0 +1,17 @@
+.inc-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: nowrap }
+.inc-state { display: inline-block; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
+.inc-state.open { color: var(--color-txt) }
+.inc-state.done { color: var(--color-muted) }
+.inc-act { border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); border-radius: var(--radius-control); padding: 2px 8px; font-size: var(--text-hint) }
+.inc-act:disabled { opacity: .5; cursor: not-allowed }
+/* Reopen is rare, so on a resolved row it shows on the row under the pointer
+   or with focus, and always on touch screens: the same rule as Overview's
+   "Ask why". A row that is saving or failed keeps it in view. */
+.inc-quiet { background: none; border: 0; padding: 0; color: var(--color-link); font-size: var(--text-hint); text-decoration: underline; text-underline-offset: 2px; opacity: 0 }
+.inc-quiet:disabled { cursor: not-allowed }
+tr:hover .inc-quiet, tr:focus-within .inc-quiet, .inc-quiet[data-busy] { opacity: 1 }
+tr:hover .inc-quiet:disabled { opacity: .5 }
+
+/* Status, priority and owner of one action, in words. */
+.inc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 12px; font-size: var(--text-copy) }
+.inc-facts dt { color: var(--color-muted); font-size: var(--text-label) } .inc-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere }
