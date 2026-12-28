@@ -321,8 +321,8 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 ### How do I trace a recent change?
 
 1. Read the line above the list. It says how much of the day is covered and what people deleted.
-2. Find the kind of item, such as DNS zone. Changes stand under it, newest first.
-3. Press Show all to see the rest, or type a name in Find a change.
+2. Read Changes by people, which comes first. Automatic changes are under it, one closed line for each kind of item.
+3. Press a line, such as DNS zone, to open it. Press Show all to see the rest, or type a name in Find a change.
 4. Press a change to see everything recorded about it, with its audit ID to copy.
 
 ### Who changed something yesterday?
@@ -331,7 +331,7 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
 
-Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. After midnight, a list read the day before says when it was read; press Refresh. Identity not recorded means Infoblox recorded no name or ID for the item.
+Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. After midnight, a list read the day before says when it was read; press Refresh. Identity not recorded means Infoblox recorded no name or ID for the item. Somebody switching into the account is not a change, so it is left out. To see those, open Audit log, then Portal audit.
 
 Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 
