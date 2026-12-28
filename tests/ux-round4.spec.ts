@@ -95,10 +95,13 @@ test('3: a name opens its details in place, and Block stands apart from the look
 test('8: Blocked and Logged can be listed on their own, and typing blocked finds the blocked ones', async ({ page }) => {
   // blocked-one was blocked once and logged once.
   await security(page, hub([...EVENTS, ev('blocked-one.example.', 4, 'LOG')]));
+  const response = secList(page).getByRole('group', { name: 'Response' });
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked (2)', 'Logged (2)']);
   await secList(page).getByLabel('Filter names or devices').fill('blocked');
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
   await expect(secNames(page)).toHaveText(['blocked-one.example.', 'blocked-two.example.']);
   await secList(page).getByLabel('Filter names or devices').fill('');
-  await secList(page).getByLabel('Response').selectOption({ label: 'Logged only' });
+  await response.getByRole('button', { name: 'Logged (2)', exact: true }).click();
   await expect(secNames(page)).toHaveText(['logged-one.example.', 'blocked-one.example.']);
   // Logged only picks requests: the name with both shows its logged one alone, in its row and its details.
   const both = secList(page).locator('tr[data-sec-row="blocked-one.example."]');
@@ -108,7 +111,7 @@ test('8: Blocked and Logged can be listed on their own, and typing blocked finds
   const detail = secList(page).getByRole('region', { name: 'blocked-one.example. details' });
   await expect(detail.locator('[data-response]')).toHaveAttribute('data-response', 'Logged');
   await expect(detail).not.toContainText('Other requests for this name');
-  await secList(page).getByLabel('Response').selectOption({ label: 'Blocked and logged' });
+  await response.getByRole('button', { name: 'All', exact: true }).click();
   await expect(secNames(page)).toHaveCount(3);
   await expect(both.locator('td').nth(3)).toHaveText('2 requests');
 });

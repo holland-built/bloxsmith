@@ -3,7 +3,7 @@
 // address is read again, then the delete check says who made it and gives the
 // code; its words come from that same answer (deleteWords.js checkedEntry).
 import { isNoPermission, NO_PERMISSION } from './api.js'
-import { checkedEntry, deleteEntry } from './deleteWords.js'
+import { checkedEntry, deleteEntry, returnMessage } from './deleteWords.js'
 import { checkDelete } from './madeDelete.js'
 import { historyAddress } from './historyAddress.js'
 import { isUnclear, writeFailureText } from './writeFailure.js'
@@ -35,7 +35,7 @@ export async function checkReturn(subnet, picked, { scope, scopeId, read }) {
   if (now.none) return { gone: true }
   if (!now.row) return { stop: isNoPermission({ status: now.status }) ? `${NO_PERMISSION} The address was not returned.` : "Couldn't re-check that address, so it wasn't returned. Try again." }
   const c = await checkDelete('address', picked.id)
-  if (!c.ok || c.data?.blocked) return { stop: c.data?.blocked || c.data?.error || "Couldn't check that address, so it wasn't returned. Try again." }
+  if (!c.ok || c.data?.blocked) return { stop: returnMessage(c.data?.blocked || c.data?.error) || "Couldn't check that address, so it wasn't returned. Try again." }
   if (c.data?.gone) return { gone: true }
   const { stop } = checkedEntry(deleteEntry({ kind: 'address', q: picked.address, id: picked.id, scope, scopeId, name: picked.name || '' }), c.data)
   return stop ? { stop } : { check: c.data, is: c.data.item, fresh: now.row }

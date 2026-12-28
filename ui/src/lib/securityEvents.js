@@ -225,9 +225,19 @@ export function byResponse(groups, response) {
   return nameGroups((groups ?? []).flatMap((g) => g.rows).filter((r) => r.response.word === response))
 }
 
-/** The responses the listed requests have, for the response filter: "Blocked", "Logged". */
-export function responseWords(groups) {
-  return [...new Set((groups ?? []).flatMap((g) => g.rows.map((r) => r.response.word)))].sort()
+// Keep a pick even if the next read has none. Check the server counts against
+// requests, not names: the server counts redirects as blocked, this switch doesn't.
+export function responseChoices(groups, picked, data) {
+  const counts = new Map()
+  for (const group of groups) for (const { response: { word } } of group.rows) {
+    counts.set(word, (counts.get(word) || 0) + 1)
+  }
+  const choices = new Set(['', 'Blocked', 'Logged', ...[...counts.keys()].sort(), picked])
+  return [...choices].map(word => {
+    const count = word === 'Blocked' ? data?.blocked : word === 'Logged' ? data?.logged : null
+    const known = data?.availability !== 'error' && Number.isFinite(count) && count === (counts.get(word) || 0)
+    return [word, known ? `${word} (${n(count)})` : word || 'All']
+  })
 }
 
 const listedOf = (d) => (Number.isFinite(d?.returned) ? d.returned : Array.isArray(d?.events) ? d.events.length : 0)

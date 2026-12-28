@@ -278,6 +278,8 @@ On Threats, select a row in Threat insights for its description, affected device
 2. Pick a row to read what happened, under it.
 3. Check the related device or domain before you press Block.
 
+All includes requests that went through. Pick Blocked or Logged to see just those requests. The choice stays on when you switch to critical or high events and back.
+
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.
 
 Lookalike Domains finds names pretending to be yours. Set your own domain by clicking the logo at the top left.
@@ -542,6 +544,8 @@ See the addresses in use opens the network's whole list. There, press Return bes
 
 Check that nothing still uses the address first.
 
+From an IP search result, open the ••• menu and choose Return in the right IP space. Check who holds the address and press Check DNS records before confirming. Returning the address leaves those records in place.
+
 ## Edit DNS record
 
 What it is for: Change or delete one DNS record.
@@ -598,7 +602,7 @@ Undo all checks the remaining items and shows one summary. Each item is checked 
 
 A network or zone that now holds items the job did not make stays. An address block must be empty before it can be deleted. Remove those contents first, then try again. An existing zone reused by a job is never removed with the job.
 
-To delete another item, search for its name or address. Open the matching result, choose Delete and check the item before confirming. Policies cannot be deleted here. Use the Infoblox Portal for those.
+To delete another item, search for its name or address. Open the matching result and choose Return for an IP address or Delete for other items. Check the item before confirming. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
 For earlier work outside Undo all, open **Older labs and personal examples** or **Older demo servers** under Made in Bloxsmith. Review what will be removed before confirming. Old jobs with no recorded account may not be removable here; the row says why.
 
