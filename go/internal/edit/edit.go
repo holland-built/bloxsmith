@@ -9,6 +9,7 @@
 package edit
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"regexp"
@@ -534,8 +535,8 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 	// Refuse a second copy of a record that already exists, in the preview as
 	// well as on Create, so the operator hears it before pressing anything. A
 	// lookup that fails blocks nothing: the preview says it could not check.
-	dup, checked := c.sameRecordExists(zoneID, nameInZone, rtype, rdata)
-	if dup {
+	dup, checked := c.sameRecord(zoneID, nameInZone, rtype, rdata)
+	if dup != nil {
 		shown := nameInZone
 		if shown == "" {
 			shown = "@"
@@ -556,7 +557,15 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 	}
 
 	stampLive(recordBody, refOf(body))
-	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/dns/record", recordBody, nil)
+	resp, status, werr := c.Rest.Write("POST", "/api/ddi/v1/dns/record", recordBody, nil)
+	// The MCP was asked and could not say it was made (seen live 2026-12-28:
+	// the record was there). It was not there just before, so finding it now
+	// means it was made. Not found, or not known before, stays unconfirmed.
+	if errors.Is(werr, rest.ErrWriteUnclear) && checked {
+		if made, _ := c.sameRecord(zoneID, nameInZone, rtype, rdata); made != nil {
+			return M{"ok": true, "record": made}, 200
+		}
+	}
 	if writeUnreadable(resp, status) {
 		// The record is LIVE in the customer's DNS. Reporting the old ok:false
 		// here told the operator their record did not exist while it answered
@@ -569,30 +578,30 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 	return M{"ok": true, "record": resultOrSelf(resp)}, status
 }
 
-// sameRecordExists reports whether the zone already holds a record with this
-// name, type and data. checked is false when the lookup could not be made, in
+// sameRecord is the record the zone already holds with this name, type and
+// data, or nil. checked is false when the lookup could not be made, in
 // which case nothing is known either way.
-func (c *Client) sameRecordExists(zoneID, nameInZone, rtype string, rdata M) (found, checked bool) {
+func (c *Client) sameRecord(zoneID, nameInZone, rtype string, rdata M) (found M, checked bool) {
 	z, err1 := rest.CSPQ(zoneID)
 	n, err2 := rest.CSPQ(nameInZone)
 	t, err3 := rest.CSPQ(rtype)
 	if err1 != nil || err2 != nil || err3 != nil {
-		return false, false
+		return nil, false
 	}
 	rows, err := c.Rest.GetStrict("/api/ddi/v1/dns/record", map[string]string{
 		"_filter": fmt.Sprintf(`zone=="%s" and name_in_zone=="%s" and type=="%s"`, z, n, t),
-		"_fields": "id,rdata",
+		"_fields": "id,name_in_zone,type,rdata,ttl,comment,disabled,zone,view,absolute_name_spec,absolute_zone_name,tags",
 		"_limit":  "1000",
 	})
 	if err != nil {
-		return false, false
+		return nil, false
 	}
 	for _, r := range rows {
 		if sameRdata(rdata, asMap(asMap(r)["rdata"])) {
-			return true, true
+			return asMap(r), true
 		}
 	}
-	return false, true
+	return nil, true
 }
 
 // sameRdata compares every field of the record being made with an existing
