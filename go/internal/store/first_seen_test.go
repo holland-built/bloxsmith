@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -109,18 +108,72 @@ func TestFirstSeen_NoAccountRecordsNothing(t *testing.T) {
 	}
 }
 
-func TestFirstSeen_OldRecordsAreDropped(t *testing.T) {
-	s := newTestStore(t)
+// A record nobody can be sure of any more is dropped, but only by a whole read
+// of its own account and feed.
+func TestFirstSeen_OnlyItsOwnWholeReadDropsAnOldRecord(t *testing.T) {
 	n := now()
-	writeRecords(t, s, map[string]map[string]float64{
-		key("gone", "dns", "e1"): {"first": n - 90*86400, "last": n - 31*86400},
-		key("away", "dns", "e1"): {"first": n - 90*86400, "last": n - 29*86400},
-		"__meta__":               {"last_poll": n},
-	})
-	s.FirstSeen(acct, open("dns", "e1"))
-	b, _ := os.ReadFile(s.firstSeenFile())
-	if saved := string(b); strings.Contains(saved, "gone") || strings.Contains(saved, "__meta__") || !strings.Contains(saved, "away") {
-		t.Fatalf("saved = %s", saved)
+	unsure := SeenFeed{Name: "dns", Unsure: []string{"e1"}}
+	whole := unsure
+	whole.Whole = true
+	for _, tc := range []struct {
+		name, account string
+		read          SeenFeed
+		kept          bool
+	}{
+		{"a partial read", acct, unsure, true},
+		{"another account's whole read", "acct-2", whole, true},
+		{"another feed's whole read", acct, open("dhcp", "e1"), true},
+		{"its own whole read", acct, whole, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestStore(t)
+			writeRecords(t, s, map[string]map[string]float64{key(acct, "dns", "e1"): {"first": n - 90*86400, "last": n - 31*86400}})
+			s.FirstSeen(tc.account, tc.read)
+			b, _ := os.ReadFile(s.firstSeenFile())
+			var saved map[string]map[string]float64
+			_ = json.Unmarshal(b, &saved)
+			if _, ok := saved[key(acct, "dns", "e1")]; ok != tc.kept {
+				t.Fatalf("kept = %v, want %v: %s", ok, tc.kept, b)
+			}
+		})
+	}
+}
+
+// A cached answer shown again after a newer one was read says nothing new.
+func TestFirstSeen_AnOlderReadChangesNothing(t *testing.T) {
+	s := newTestStore(t)
+	at := func(t float64, ids ...string) SeenFeed {
+		f := open("syncs", ids...)
+		f.ReadAt = t
+		return f
+	}
+	s.FirstSeen(acct, at(100))
+	first := s.FirstSeen(acct, at(401, "ad"))["syncs"]["ad"]
+	s.FirstSeen(acct, at(100)) // the healthy answer, from a cache
+	if got := s.FirstSeen(acct, at(500, "ad"))["syncs"]["ad"]; got != first || got == 0 {
+		t.Fatalf("an older healthy read moved first seen from %v to %v", first, got)
+	}
+	s.FirstSeen(acct, at(600))
+	if got := s.FirstSeen(acct, at(500, "ad"))["syncs"]; len(got) != 0 {
+		t.Fatalf("an older failing read started a record: %v", got)
+	}
+	// Another account's reads are on their own clock.
+	if got := s.FirstSeen("acct-2", at(50, "ad"))["syncs"]["ad"]; got == 0 {
+		t.Fatal("one account's read time held back another's")
+	}
+}
+
+// Open and not certain, as in a list that was cut short: its age shows, and
+// the read neither starts nor ends it.
+func TestFirstSeen_OpenButUnsure(t *testing.T) {
+	s := newTestStore(t)
+	cut := SeenFeed{Name: "setup", Open: []string{"hosts-down"}, Unsure: []string{"hosts-down"}, Whole: true}
+	if got := s.FirstSeen(acct, cut)["setup"]; len(got) != 0 {
+		t.Fatalf("a cut list started a record: %v", got)
+	}
+	first := s.FirstSeen(acct, open("setup", "hosts-down"))["setup"]["hosts-down"]
+	if got := s.FirstSeen(acct, cut)["setup"]["hosts-down"]; got != first {
+		t.Fatalf("first seen = %v, want %v", got, first)
 	}
 }
 

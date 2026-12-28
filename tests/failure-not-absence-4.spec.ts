@@ -284,7 +284,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
     await kpi(page, 'hosts').getByRole('link', { name: 'Hosts', exact: true }).click();
     await expect(page).toHaveURL(/#infra\?status=offline/);
     const inventory = page.locator('[data-panel-id="infra-host-inventory"]');
-    await expect(inventory.locator('[data-landing-filter]')).toContainText('1 server not online.');
+    await expect(inventory.locator('[data-landing-filter]')).toContainText('1 server offline.');
     await expect(inventory.locator('tbody tr')).toHaveCount(1);
     await expect(inventory.getByText('off-1')).toBeVisible();
     await expect(inventory.getByText('up-1')).toHaveCount(0);

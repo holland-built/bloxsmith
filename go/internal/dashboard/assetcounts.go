@@ -95,7 +95,7 @@ func (s *Service) scalarCount(ctx context.Context, cube, measure, note string) m
 
 // CSPDiscoveryStatus is the AssetDiscoveryStatus scalar-count tile.
 func (s *Service) CSPDiscoveryStatus(ctx context.Context) map[string]any {
-	ck := cache.Key("discovery-status", "", nil, false)
+	ck := cache.Key("discovery-status", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -114,7 +114,7 @@ func (s *Service) CSPDiscoveryStatus(ctx context.Context) map[string]any {
 
 // CSPAssetInsights is the AssetInsight scalar-count tile.
 func (s *Service) CSPAssetInsights(ctx context.Context) map[string]any {
-	ck := cache.Key("asset-insights", "", nil, false)
+	ck := cache.Key("asset-insights", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

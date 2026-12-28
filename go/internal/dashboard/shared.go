@@ -11,6 +11,13 @@ import (
 // Cache.InvalidatePrefix(TileCachePrefix) (server/writelock.go).
 const TileCachePrefix = "tile|"
 
+// ReadAt is the key under which a read that first-seen records are kept from
+// says when Infoblox was asked, in Unix seconds. A read can be shown again out
+// of a cache after a newer one was made, and only its own time tells them apart.
+const ReadAt = "_read_at"
+
+func readNow() float64 { return float64(time.Now().UnixNano()) / 1e9 }
+
 // TileTTL is how long CachedRead keeps a read. The pages poll these routes
 // every 30 seconds, so one fetch serves every open tab and every user on the
 // same tenant for one poll, and a tab switch or remount inside that window

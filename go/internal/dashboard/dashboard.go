@@ -446,7 +446,7 @@ func (s *Service) FetchDashboardData(only []string) map[string]any {
 	// making warmth flow both ways means per-slice cache keys with their own
 	// single-flight and generation fencing, deliberately deferred.
 	if ss != nil {
-		if v, ok := s.Cache.Get(dashboardCacheKey(nil)); ok {
+		if v, ok := s.Cache.Get(s.dashboardCacheKey(nil)); ok {
 			if full, ok := v.(map[string]any); ok {
 				if projected := projectFull(full, ss); projected != nil {
 					return projected
@@ -455,7 +455,7 @@ func (s *Service) FetchDashboardData(only []string) map[string]any {
 		}
 	}
 
-	ck := dashboardCacheKey(ss)
+	ck := s.dashboardCacheKey(ss)
 
 	// Single-flight (cache.Do): the Get-miss -> fetch -> Set path used to be
 	// open, so N concurrent cold callers — two browser tabs, a poll landing on
@@ -541,6 +541,7 @@ var errRotatedMidFetch = errors.New("dashboard: cache rotated during every aggre
 // the representation of "not asked for". There is no fourth status word, and
 // the client must never read absence as "you have none".
 func (s *Service) buildAggregate(ss sliceSet) map[string]any {
+	readAt := readNow()
 	// All 22 upstream calls are independent of each other, and they were once
 	// measured running strictly sequentially: every call started at the exact
 	// millisecond the previous one ended, so the cold cost was the SUM of the
@@ -805,6 +806,10 @@ func (s *Service) buildAggregate(ss sliceSet) map[string]any {
 	} else {
 		degraded = true
 	}
+	// Every subnet at 70% or more is in the list. Unlike degraded, no other
+	// feed's failure changes it.
+	totals["atRiskWhole"] = atRiskTotalOK && !atRiskDegraded
+	totals[ReadAt] = readAt
 	if hostsTotalOK {
 		totals["hosts"] = hostsTotal
 	} else {
@@ -821,17 +826,17 @@ func (s *Service) buildAggregate(ss sliceSet) map[string]any {
 	return result
 }
 
-// dashboardCacheKey is the cache key for one aggregate SHAPE. The full
-// aggregate keeps its historic key byte for byte ("dashboard_rest" with no
-// params), so the existing warm entry — the one ConnStatus keeps hot from every
-// tab — is neither moved nor invalidated by this change. A narrowed ask gets
-// its own key, built from the sorted CLOSED set, so ?only=zones and
-// ?only=zones,dnsViews (identical payloads) share one entry.
-func dashboardCacheKey(ss sliceSet) string {
+// dashboardCacheKey is the cache key for one aggregate SHAPE of the account this
+// service reads. Clearing the cache on an account switch is not enough: a
+// request that was pinned to the account before, and only then reaches the
+// cache, would fill the entry the new account reads. A narrowed ask gets its own
+// key, built from the sorted CLOSED set, so ?only=zones and ?only=zones,dnsViews
+// (identical payloads) share one entry.
+func (s *Service) dashboardCacheKey(ss sliceSet) string {
 	if ss == nil {
-		return cache.Key("dashboard_rest", "", nil, false)
+		return cache.Key("dashboard_rest", s.Rest.TenantTag(), nil, false)
 	}
-	return cache.Key("dashboard_rest", "", map[string]string{"only": ss.key()}, false)
+	return cache.Key("dashboard_rest", s.Rest.TenantTag(), map[string]string{"only": ss.key()}, false)
 }
 
 // projectFull answers a narrowed ask out of an already-warm FULL aggregate,

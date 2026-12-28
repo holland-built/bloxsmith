@@ -31,6 +31,10 @@ type Store struct {
 	// size and modification time the file had then. Guarded by fsMu. See FirstSeen.
 	fsMem   map[string]map[string]float64
 	fsStamp fileStamp
+	// When the last whole read of each account's feed was made. Kept in memory
+	// only: what it guards against is an older read out of a cache, and those
+	// do not outlive the process either.
+	fsRead map[string]float64
 }
 
 // fileStamp is what os.Stat says about a file, enough to tell that someone
@@ -247,17 +251,20 @@ func (s *Store) ActiveSnoozes() map[string]float64 {
 const (
 	firstSeenSep    = "\x00"         // "{account}\x00{feed}\x00{item id}"
 	firstSeenTouchS = 24 * 3600      // "last" is saved at most this often
-	firstSeenKeepS  = 30 * 24 * 3600 // a record no complete read has shown for this long is dropped
+	firstSeenKeepS  = 30 * 24 * 3600 // a record whole reads have been unsure of for this long is dropped
 )
 
 // SeenFeed is what one read says about one kind of problem. Open holds the ids
-// of the items that have it, and Unsure those the read could not tell about,
-// whose records are left alone. Whole is false for a read that failed or came
-// back short.
+// of the items that have it, and Unsure those the read could not tell for
+// certain, whose records are left alone. Whole is false for a read that failed
+// or came back short. ReadAt is when Infoblox was asked, in Unix seconds: a read
+// older than the last whole one of its feed is an earlier answer shown again,
+// and changes nothing.
 type SeenFeed struct {
 	Name         string
 	Open, Unsure []string
 	Whole        bool
+	ReadAt       float64
 }
 
 // firstSeenLoad reads the persisted first-seen history. Its second return
@@ -317,13 +324,20 @@ func (s *Store) FirstSeen(account string, feeds ...SeenFeed) map[string]map[stri
 	n, changed := now(), false
 	for _, f := range feeds {
 		prefix := account + firstSeenSep + f.Name + firstSeenSep
-		if f.Whole {
+		if f.Whole && f.ReadAt >= s.fsRead[prefix] {
+			if s.fsRead == nil {
+				s.fsRead = map[string]float64{}
+			}
+			s.fsRead[prefix] = f.ReadAt
 			listed := map[string]bool{}
 			for _, id := range f.Unsure {
 				listed[prefix+id] = true
 			}
 			for _, id := range f.Open {
 				key := prefix + id
+				if listed[key] {
+					continue
+				}
 				listed[key] = true
 				if rec := recs[key]; rec == nil {
 					recs[key], changed = map[string]float64{"first": n, "last": n}, true
@@ -331,8 +345,8 @@ func (s *Store) FirstSeen(account string, feeds ...SeenFeed) map[string]map[stri
 					rec["last"], changed = n, true
 				}
 			}
-			for key := range recs {
-				if strings.HasPrefix(key, prefix) && !listed[key] {
+			for key, rec := range recs {
+				if strings.HasPrefix(key, prefix) && (!listed[key] || n-rec["last"] > firstSeenKeepS) {
 					delete(recs, key)
 					changed = true
 				}
@@ -342,12 +356,6 @@ func (s *Store) FirstSeen(account string, feeds ...SeenFeed) map[string]map[stri
 			if rec := recs[prefix+id]; rec != nil {
 				out[f.Name][id] = rec["first"]
 			}
-		}
-	}
-	for key, rec := range recs {
-		if n-rec["last"] > firstSeenKeepS {
-			delete(recs, key)
-			changed = true
 		}
 	}
 	if !changed {

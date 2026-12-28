@@ -78,7 +78,7 @@ for (const width of [1440]) {
       await page.goto('/#infra?status=offline');
       await expect(page.locator('[data-server-row]')).toHaveCount(1);
       const panel = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(panel.locator('[data-landing-filter]')).toContainText('1 server not online.');
+      await expect(panel.locator('[data-landing-filter]')).toContainText('1 server offline.');
       await expect(panel.getByText('baseline-host-c').first()).toBeVisible();
       await expect(panel.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, panel);
@@ -187,7 +187,7 @@ for (const width of [1440]) {
 
       await page.goto('/#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(list.locator('[data-landing-filter]')).toContainText('1 server not online.');
+      await expect(list.locator('[data-landing-filter]')).toContainText('1 server offline.');
       await expect(list.getByText('baseline-host-c').first()).toBeVisible();
       await expect(list.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, list);

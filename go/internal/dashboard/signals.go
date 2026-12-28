@@ -176,11 +176,10 @@ func SignalsWhole(data map[string]any) map[string]bool {
 	meta, totals := asMap(data["_meta"]), asMap(data["_totals"])
 	read := func(feed string) bool { return meta[feed] == "ok" || meta[feed] == "empty" }
 	_, zonesCut := asMap(data["_cut"])["zones"]
-	degraded, counted := totals["degraded"].(bool)
 	zones := read("zones") && !zonesCut
 	hosts, hostsCounted := totals["hosts"].(int)
 	return map[string]bool{
-		"subnet-utilization": read("subnets") && counted && !degraded,
+		"subnet-utilization": read("subnets") && totals["atRiskWhole"] == true,
 		"dns-ttl-anomaly":    zones,
 		"dnssec-unsigned":    zones,
 		"dhcp-expired-lease": read("leases") && len(anyToMaps(data["leases"])) < 5000,

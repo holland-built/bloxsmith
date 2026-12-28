@@ -2,13 +2,13 @@ package server
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"time"
 
 	"bloxsmith/internal/dashboard"
+	"bloxsmith/internal/rest"
 	"bloxsmith/internal/store"
 	"bloxsmith/internal/vault"
 )
@@ -42,19 +42,43 @@ func (d *Deps) portalAccount(r *http.Request) string {
 	if account := vault.SwitchedAccount(id); account != "" {
 		return account
 	}
-	// The key's own account. Asked once per key and kept in memory only.
-	v, _ := svc.Cache.DoTTL("portal-account|"+svc.Rest.TenantTag(), 24*time.Hour, func() (any, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		body, st, err := svc.Rest.WithRouter(nil).WithTrace(nil).GetExCtx(ctx, "/v2/current_user", nil)
-		account := anyStr(getMap(getMap(body)["result"])["account_id"])
-		if err != nil || st != 200 || account == "" {
-			return "", errors.New("the key's Portal account is not known")
-		}
-		return account, nil
-	})
-	account, _ := v.(string)
-	return account
+	return d.homeAccount(svc.Rest)
+}
+
+// homeAccount is the Portal account a key itself belongs to, by the key's tag.
+// It is kept apart from the shared cache, which Refresh and an account switch
+// empty: a key never changes accounts. A lookup that failed or named no account
+// is not asked again for ten minutes. The lock is held while it asks, so that
+// the reads of one page ask once between them.
+func (d *Deps) homeAccount(c *rest.Client) string {
+	d.homeAccountsMu.Lock()
+	defer d.homeAccountsMu.Unlock()
+	tag := c.TenantTag()
+	if a, ok := d.homeAccounts[tag]; ok && (a.id != "" || time.Since(a.asked) < 10*time.Minute) {
+		return a.id
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	a := homeAccount{asked: time.Now()}
+	if body, st, err := c.WithRouter(nil).WithTrace(nil).GetExCtx(ctx, "/v2/current_user", nil); err == nil && st == 200 {
+		a.id = anyStr(getMap(getMap(body)["result"])["account_id"])
+	}
+	if d.homeAccounts == nil {
+		d.homeAccounts = map[string]homeAccount{}
+	}
+	d.homeAccounts[tag] = a
+	return a.id
+}
+
+type homeAccount struct {
+	id    string // "" when it could not be told
+	asked time.Time
+}
+
+// readAt is when Infoblox was asked for res.
+func readAt(res map[string]any) float64 {
+	t, _ := res[dashboard.ReadAt].(float64)
+	return t
 }
 
 func (d *Deps) firstSeen(r *http.Request, feeds ...store.SeenFeed) map[string]map[string]float64 {
@@ -96,12 +120,13 @@ func (d *Deps) stampList(r *http.Request, name string, res map[string]any, key s
 	if !ok {
 		return res
 	}
-	feed := store.SeenFeed{Name: name, Whole: res["availability"] == "ok" && res["truncated"] != true}
+	feed := store.SeenFeed{Name: name, Whole: res["availability"] == "ok" && res["truncated"] != true, ReadAt: readAt(res)}
 	for _, row := range rows {
 		id, state := of(row)
 		add(&feed, id, state)
 	}
 	out := maps.Clone(res)
+	delete(out, dashboard.ReadAt)
 	out[key] = withFirstSeen(rows, d.firstSeen(r, feed)[name], of)
 	return out
 }
@@ -147,7 +172,7 @@ func serviceProblem(s map[string]any) (string, itemState) {
 func (d *Deps) stampHealth(r *http.Request, buckets []map[string]any) []map[string]any {
 	feed := store.SeenFeed{Name: "services", Whole: true}
 	for _, b := range buckets {
-		feed.Whole = feed.Whole && b["availability"] == "ok"
+		feed.Whole, feed.ReadAt = feed.Whole && b["availability"] == "ok", readAt(b)
 		rows, _ := b["not_running"].([]map[string]any)
 		for _, s := range rows {
 			id, state := serviceProblem(s)
@@ -158,6 +183,7 @@ func (d *Deps) stampHealth(r *http.Request, buckets []map[string]any) []map[stri
 	out := make([]map[string]any, len(buckets))
 	for i, b := range buckets {
 		out[i] = maps.Clone(b)
+		delete(out[i], dashboard.ReadAt)
 		if rows, ok := b["not_running"].([]map[string]any); ok {
 			out[i]["not_running"] = withFirstSeen(rows, seen, serviceProblem)
 		}
@@ -167,12 +193,10 @@ func (d *Deps) stampHealth(r *http.Request, buckets []map[string]any) []map[stri
 
 // stampSetup adds first_seen, by check id.
 func (d *Deps) stampSetup(r *http.Request, res map[string]any) map[string]any {
-	states := dashboard.SetupCheckStates(res)
-	feed := store.SeenFeed{Name: "setup", Whole: len(states) > 0}
-	for id, status := range states {
-		add(&feed, id, map[string]itemState{"problem": itemOpen, "unknown": itemUnsure}[status])
-	}
+	problem, unsure := dashboard.SetupCheckStates(res)
+	feed := store.SeenFeed{Name: "setup", Open: problem, Unsure: unsure, Whole: res["checks"] != nil, ReadAt: readAt(res)}
 	out := maps.Clone(res)
+	delete(out, dashboard.ReadAt)
 	out["first_seen"] = d.firstSeen(r, feed)["setup"]
 	return out
 }
@@ -185,7 +209,7 @@ func (d *Deps) stampSignals(r *http.Request, data map[string]any) ([]map[string]
 	signals := dashboard.BuildSignals(data)
 	feeds := map[string]*store.SeenFeed{}
 	for name, whole := range dashboard.SignalsWhole(data) {
-		feeds[name] = &store.SeenFeed{Name: name, Whole: whole}
+		feeds[name] = &store.SeenFeed{Name: name, Whole: whole, ReadAt: readAt(getMap(data["_totals"]))}
 	}
 	for _, s := range signals {
 		add(feeds[getCat(s)], str(s, "entity_id"), itemOpen)

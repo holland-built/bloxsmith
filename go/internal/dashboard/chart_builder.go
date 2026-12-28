@@ -459,7 +459,7 @@ func (s *Service) ChartValues(ctx context.Context, countID, only, windowID strin
 		q["filters"] = count.Filters
 	}
 	qj, _ := json.Marshal(q)
-	ck := cache.Key("chartvalues", count.Endpoint, map[string]string{"query": string(qj)}, false)
+	ck := cache.Key("chartvalues", s.Rest.TenantTag()+"|"+count.Endpoint, map[string]string{"query": string(qj)}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -499,7 +499,7 @@ func (s *Service) runChart(ctx context.Context, p ChartPicks) map[string]any {
 	}
 	split, _ := findChoice(chartCatalog.Splits, p.Split)
 	qj, _ := json.Marshal(q)
-	ck := cache.Key("chart", endpoint, map[string]string{"query": string(qj), "split": p.Split}, false)
+	ck := cache.Key("chart", s.Rest.TenantTag()+"|"+endpoint, map[string]string{"query": string(qj), "split": p.Split}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

@@ -40,11 +40,22 @@ export function serverRows(rows, hosts) {
   })
 }
 
-/** The servers an address asks for with #infra?status=…: old links say `error` for offline. */
+// The lists that are not one bucket. Offline and error are the ones the line
+// above the list counts; a server in error may still be connected. The two
+// together are the servers Overview counts as down (downHref).
+const inError = (s) => s === 'error'
+const ASKED = {
+  offline: [saysOffline, 'offline'],
+  error: [inError, 'in error'],
+  'offline-or-error': [(s) => statusBucket(s) === 'offline', 'offline or in error'],
+  'not-online': [(s) => statusBucket(s) !== 'active', 'not online'],
+}
+
+/** The servers an address asks for with #infra?status=…. */
 export function serversAsked(rows, status) {
   if (!status) return rows
-  const want = status === 'error' ? 'offline' : status
-  return rows.filter(({ raw }) => (want === 'not-online' ? statusBucket(raw.status) !== 'active' : statusBucket(raw.status) === want))
+  const [is] = ASKED[status] ?? [(s) => statusBucket(s) === status]
+  return rows.filter(({ raw }) => is(raw.status))
 }
 
 export function filterServers(rows, find, { type = '', sort = null } = {}) {
@@ -67,7 +78,7 @@ export function serverCounts(rows, { total = rows.length, more = false } = {}) {
   const n = (test) => rows.filter(({ raw }) => test(raw)).length
   const is = (bucket) => n((h) => statusBucket(h.status) === bucket)
   const offline = n((h) => saysOffline(h.status))
-  const error = n((h) => h.status === 'error')
+  const error = n((h) => inError(h.status))
   const part = (count, words) => (count ? [`${count.toLocaleString('en-US')} ${words}`] : [])
   return [
     ...(rows.length < total ? [`${rows.length.toLocaleString('en-US')} matching`] : []),
@@ -84,7 +95,7 @@ export function serverCounts(rows, { total = rows.length, more = false } = {}) {
 
 /** What a list of only the servers in one state can honestly say. */
 export function statusLine(status, found, { failed, short }) {
-  const word = ['offline', 'error'].includes(status) ? 'not online' : status.replace('-', ' ')
+  const word = ASKED[status]?.[1] ?? status.replace('-', ' ')
   if (failed) return `Servers could not be loaded, so it is not known which are ${word}.`
   if (!found) return `No ${short ? 'loaded ' : ''}servers are ${word}.`
   return `${found.toLocaleString('en-US')} ${found === 1 ? 'server' : 'servers'} ${word}${short ? ' of those loaded' : ''}.`

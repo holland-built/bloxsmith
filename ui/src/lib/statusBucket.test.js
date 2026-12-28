@@ -45,6 +45,6 @@ test('no tab defines its own statusBucket', () => {
   for (const f of ['Infra.jsx', 'overview/board.js', 'Daily.jsx']) {
     const src = readFileSync(new URL(`../tabs/${f}`, import.meta.url), 'utf8')
     assert.doesNotMatch(src, /function statusBucket\b/, f)
-    assert.match(src, /import \{ statusBucket \} from '(?:\.\.\/)*(?:lib\/|\.\/)?statusBucket\.js'/, f)
+    assert.match(src, /import \{ [^}]*\bstatusBucket \} from '(?:\.\.\/)*(?:lib\/|\.\/)?statusBucket\.js'/, f)
   }
 })

@@ -111,7 +111,7 @@ What it can change: Look only. The links open the page with more detail.
 2. Open a named item or expand a summary to see what Infoblox reported.
 3. Choose a person under Last 5 changes to see their work in History.
 
-Each line shows how long it has lasted. "Since" is a start time Infoblox gave. "First seen" is when Bloxsmith first noticed, so the problem may be older. Offline servers share one line, which shows the longest. It says "longest known" when one of them has no time. The security line gives the time of its oldest event, not a length, because separate events are not one long problem. It adds "or earlier" when only the newest events could be read. Not known means Infoblox gave no time for an offline server. Another line with no time means nobody recorded one.
+Each line shows how long it has lasted. "Since" is a start time Infoblox gave. "First seen" is when Bloxsmith first noticed, so the problem may be older. Offline servers share one line, which shows the longest. It says "longest known" when Infoblox gave no start time for one of them. The security line gives the time of its oldest event, not a length, because separate events are not one long problem. It adds "or earlier" when only the newest events could be read. Not known means Infoblox gave no time for an offline server. Another line with no time means nobody recorded one.
 
 Open Charts for trends or Details for licenses, service checks and the source of the readings. Bloxsmith remembers each choice in this browser.
 

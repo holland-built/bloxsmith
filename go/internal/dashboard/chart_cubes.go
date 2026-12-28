@@ -334,7 +334,7 @@ func (s *Service) runAnyChart(ctx context.Context, p AnyPicks) map[string]any {
 		return map[string]any{"status": "invalid", "reason": err.Error()}
 	}
 	qj, _ := json.Marshal(q)
-	ck := cache.Key("chartany", endpoint, map[string]string{"query": string(qj)}, false)
+	ck := cache.Key("chartany", s.Rest.TenantTag()+"|"+endpoint, map[string]string{"query": string(qj)}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

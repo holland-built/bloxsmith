@@ -244,12 +244,13 @@ test('offline servers are one line, longest first, and the longest is the longes
   ]
   const lines = (hosts, firstSeen) => attentionRows({ inventory: { hosts, zones: [] }, firstSeen, events: { events: [] } }, inboxRows({ hosts }), [], [], now)
   const time = (hosts, firstSeen) => problemTimeLine(lines(hosts, firstSeen)[0], now)
-  const [row, ...rest] = lines(down, { 'infra/host/2': at('2026-12-01T00:00:00Z') })
+  const [row, ...rest] = lines(down.map((h) => (h.offline_since ? h : { ...h, offline_since: '2026-12-01T00:00:00Z' })))
   assert.deepEqual(rest, [])
   assert.deepEqual([row.title, row.sub, row.href, row.action], ['3 servers are offline', 'branch-dns-04, lab-ns1, store-117', '#infra?status=offline', 'Open servers'])
   assert.match(problemTimeLine(row, now), /^95 days, longest, since Sep 23$/)
-  // One first seen before any time Infoblox gave is the longest, and says so.
-  assert.match(time(down, { 'infra/host/2': at('2026-08-01T12:00:00Z') }), /^149 days, longest, first seen Aug 1$/)
+  // One only first seen may have been down for longer than that.
+  assert.match(time(down, { 'infra/host/2': at('2026-12-01T00:00:00Z') }), /^95 days, longest known, since Sep 23$/)
+  assert.match(time(down, { 'infra/host/2': at('2026-08-01T12:00:00Z') }), /^149 days, longest known, first seen Aug 1$/)
   // One with no time at all may be longer.
   assert.match(time(down), /^95 days, longest known, since Sep 23$/)
   assert.equal(time([down[1], { ...down[1], id: 'infra/host/4' }]), 'Not known, Infoblox gave no time')
@@ -271,6 +272,7 @@ test('a server with no name counts as offline too', () => {
 test('a server in error is not called offline', () => {
   const a = { name: 'a', status: 'offline' }, b = { name: 'b', status: 'error' }
   const c = { name: 'c', status: 'Inactive' }
+  assert.equal(inboxRows({ hosts: [a, b] })[0].href, '#infra?status=offline-or-error')
   assert.deepEqual([[a], [b], [a, a], [a, b], [b, b], [c], [a, c]].map(offlineTitle),
     ['a is offline', 'b has an error', '2 servers are offline', '2 servers are offline or have an error', '2 servers have an error', 'c is not online', '2 servers are not online'])
 })

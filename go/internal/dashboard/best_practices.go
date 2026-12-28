@@ -34,6 +34,8 @@ type bpCheck struct {
 	// partial: the check stands but part of what backs it failed to read,
 	// so the result is not cached and the next load asks again.
 	partial bool
+	// cut: the problem shown is from a list that came back cut short.
+	cut bool
 }
 
 // listComplete reports whether rows are the whole list. Only a total from the
@@ -64,14 +66,20 @@ func SetupCheckWhole(res map[string]any) bool {
 	return len(checks) > 0
 }
 
-// SetupCheckStates gives each check's status (problem, passed or unknown) by its id.
-func SetupCheckStates(res map[string]any) map[string]string {
+// SetupCheckStates gives the ids of the checks that found a problem, and of
+// those that could not tell for certain: the check says so, or the list its
+// problem is from was cut short.
+func SetupCheckStates(res map[string]any) (problem, unsure []string) {
 	checks, _ := res["checks"].([]bpCheck)
-	out := make(map[string]string, len(checks))
 	for _, c := range checks {
-		out[c.ID] = c.Status
+		if c.Status == "problem" {
+			problem = append(problem, c.ID)
+		}
+		if c.Status == "unknown" || c.cut {
+			unsure = append(unsure, c.ID)
+		}
 	}
-	return out
+	return problem, unsure
 }
 
 func (s *Service) BestPractices(ctx context.Context) map[string]any {
@@ -84,7 +92,7 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
-	g := s.Cache.Gen()
+	g, readAt := s.Cache.Gen(), readNow()
 
 	failed := false
 	hosts, total, totalOK, err := s.fetchHosts("")
@@ -115,7 +123,7 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 		failed = failed || c.Status == "unknown" || c.partial
 		checks = append(checks, c)
 	}
-	out := map[string]any{"checks": checks}
+	out := map[string]any{"checks": checks, ReadAt: readAt}
 	if !failed {
 		s.Cache.SetGen(ck, out, g)
 	}
@@ -229,7 +237,7 @@ func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 		c.Title = plural(len(items), "Infoblox server is offline or has an error", "Infoblox servers are offline or have an error")
 		c.Status, c.Items = "problem", items
 		if !whole {
-			c.Note = "The host list was cut short, so there may be more."
+			c.Note, c.cut = "The host list was cut short, so there may be more.", true
 		}
 	case !whole:
 		c.Title = "Infoblox servers that are offline or have an error"
@@ -353,7 +361,7 @@ func dhcpAAPCheck(ha []any, readOK, whole bool) bpCheck {
 		c.Title = plural(len(items), "DHCP failover pair uses the old Advanced Active/Passive setting", "DHCP failover pairs use the old Advanced Active/Passive setting")
 		c.Status, c.Items = "problem", items
 		if !whole {
-			c.Note = "The HA group list was cut short, so there may be more."
+			c.Note, c.cut = "The HA group list was cut short, so there may be more.", true
 		}
 	case !whole:
 		c.Title = "DHCP failover pairs on the old Advanced Active/Passive setting"

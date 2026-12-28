@@ -48,11 +48,11 @@ func (s *Service) FetchHubHealth() []map[string]any {
 
 // fetchHubHealth is FetchHubHealth without the single-flight wrapper (shared.go).
 func (s *Service) fetchHubHealth() []map[string]any {
-	ck := cache.Key("hub_health", "", nil, false)
+	ck := cache.Key("hub_health", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.([]map[string]any)
 	}
-	g := s.Cache.Gen()
+	g, readAt := s.Cache.Gen(), readNow()
 	services, body, err := s.Rest.GetPageStrict("/api/infra/v1/detail_services", serviceInventoryParams())
 	if err != nil {
 		// A dead detail_services feed must never masquerade as "0 deployed,
@@ -158,6 +158,9 @@ func (s *Service) fetchHubHealth() []map[string]any {
 			row["reason"] = truncReason
 		}
 		rollup = append(rollup, row)
+	}
+	for _, row := range rollup {
+		row[ReadAt] = readAt
 	}
 	s.Cache.SetGen(ck, rollup, g)
 	return rollup
@@ -275,7 +278,7 @@ func (s *Service) FetchServiceInventory() map[string]any {
 
 // fetchServiceInventory is FetchServiceInventory without the single-flight wrapper (shared.go).
 func (s *Service) fetchServiceInventory() map[string]any {
-	ck := cache.Key("service_inventory", "", nil, false)
+	ck := cache.Key("service_inventory", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -339,7 +342,7 @@ func (s *Service) FetchHubSecurity(windowSecs, limit int) map[string]any {
 
 // fetchHubSecurity reads and lists every event it counts, without the single-flight wrapper (shared.go).
 func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
-	ck := cache.Key("hub_security", "", map[string]string{"w": fmt.Sprint(windowSecs)}, false)
+	ck := cache.Key("hub_security", s.Rest.TenantTag(), map[string]string{"w": fmt.Sprint(windowSecs)}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -553,7 +556,7 @@ func (s *Service) FetchHubDomains() map[string]any {
 
 // fetchHubDomains is FetchHubDomains without the single-flight wrapper (shared.go).
 func (s *Service) fetchHubDomains() map[string]any {
-	ck := cache.Key("hub_domains", "", nil, false)
+	ck := cache.Key("hub_domains", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

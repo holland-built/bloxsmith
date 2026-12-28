@@ -128,6 +128,136 @@ func TestFirstSeen_FollowsTheAccountNotTheKey(t *testing.T) {
 	}
 }
 
+// One lookup per key: a failed or empty one is not repeated for ten minutes, and
+// a good one outlives Refresh and an account switch, which empty the cache.
+func TestHomeAccount_AskedOnce(t *testing.T) {
+	asks, answer := 0, `{"result":{}}`
+	d := incidentsTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		asks++
+		if answer == "" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(answer))
+	})
+	expect := func(when, id string, want int) {
+		t.Helper()
+		if got := d.portalAccount(anyReq()); got != id || asks != want {
+			t.Fatalf("%s: account %q after %d lookups, want %q after %d", when, got, asks, id, want)
+		}
+	}
+	later := func() {
+		for tag, a := range d.homeAccounts {
+			a.asked = a.asked.Add(-11 * time.Minute)
+			d.homeAccounts[tag] = a
+		}
+	}
+	expect("no account named", "", 1)
+	expect("again at once", "", 1)
+	later()
+	answer = ""
+	expect("refused, after ten minutes", "", 2)
+	expect("again at once", "", 2)
+	later()
+	answer = `{"result":{"account_id":"acct-1"}}`
+	expect("answered", "acct-1", 3)
+	later()
+	d.Dashboard.Cache.Invalidate()
+	d.Dashboard.Cache.Rotate()
+	expect("after a refresh and a switch", "acct-1", 3)
+}
+
+// The same sync read by two routes: Overview's copy may be older than what
+// Connections has just read.
+func TestStampList_CachedCopyDoesNotUndoANewerRead(t *testing.T) {
+	d, _ := firstSeenDeps(t, "acct-1")
+	read := func(at float64, state string) any {
+		res := connectorList(map[string]any{"id": "1", "state": state})
+		res[dashboard.ReadAt] = at
+		out := d.stampList(anyReq(), "syncs", res, "connectors", syncProblem)
+		if _, ok := out[dashboard.ReadAt]; ok {
+			t.Fatal("the read time was sent to the page")
+		}
+		return out["connectors"].([]map[string]any)[0]["first_seen"]
+	}
+	read(0.5, "ok")
+	first := read(301, "failing")
+	read(0.5, "ok")
+	if got := read(302, "failing"); got != first || got == nil {
+		t.Fatalf("first seen moved from %v to %v", first, got)
+	}
+}
+
+// A list of servers that was cut short neither starts nor ends the check's record.
+func TestStampSetup_CutHostListStartsNothing(t *testing.T) {
+	total := "900"
+	d := incidentsTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/current_user":
+			portal("acct-1", nil)(w, r)
+		case "/api/infra/v1/detail_hosts":
+			writeIncidentsResultsWithPage(w, []map[string]any{{"id": "infra/host/1", "display_name": "ns1", "composite_status": "offline"}}, map[string]any{"total_size": total})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	read := func() float64 {
+		d.Dashboard.Cache.Invalidate()
+		seen, _ := d.stampSetup(anyReq(), d.Dashboard.BestPractices(anyReq().Context()))["first_seen"].(map[string]float64)
+		return seen["hosts-down"]
+	}
+	if got := read(); got != 0 {
+		t.Fatalf("a cut list started a record: %v", got)
+	}
+	total = "1"
+	first := read()
+	total = "900"
+	if got := read(); first == 0 || got != first {
+		t.Fatalf("first seen = %v, want %v from the whole read", got, first)
+	}
+}
+
+// A subnet that recovered is over, whatever became of the other feeds.
+func TestIncidents_AnotherFeedsFailureDoesNotHoldASubnetOpen(t *testing.T) {
+	full, policies := true, http.StatusOK
+	d := incidentsTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case r.URL.Path == "/v2/current_user":
+			portal("acct-1", nil)(w, r)
+		case r.URL.Path == "/api/atcfw/v1/security_policies" && policies != http.StatusOK:
+			w.WriteHeader(policies)
+		case r.URL.Path == "/api/ddi/v1/ipam/subnet" && full && q.Get("_filter") == "utilization.utilization>=70" && q.Get("_limit") != "1":
+			writeIncidentsResultsWithPage(w, []map[string]any{{"id": "ipam/subnet/1", "address": "10.9.0.0", "cidr": 24, "utilization": map[string]any{"utilization": 95, "total": "256", "used": "243"}}}, map[string]any{"total_size": "1"})
+		default:
+			healthyEmptyFeedsHandler(nil)(w, r)
+		}
+	})
+	read := func() any {
+		d.Dashboard.Cache.Invalidate()
+		signals, _ := d.stampSignals(anyReq(), d.Dashboard.FetchDashboardData(nil))
+		for _, s := range signals {
+			if s["entity_id"] == "ipam/subnet/1" {
+				return s["detected_at"]
+			}
+		}
+		return nil
+	}
+	first := read()
+	if first == nil {
+		t.Fatal("a full subnet has no time")
+	}
+	full, policies = false, http.StatusForbidden
+	if got := read(); got != nil {
+		t.Fatalf("a recovered subnet is still listed: %v", got)
+	}
+	full = true
+	if got := read(); got == nil || got == first {
+		t.Fatalf("detected_at = %v after a recovery, want a new time, not %v", got, first)
+	}
+}
+
 func TestStampSignals_FailedReadKeepsServers(t *testing.T) {
 	d, _ := firstSeenDeps(t, "acct-1")
 	read := func(meta string, total int, hosts ...map[string]any) map[string]float64 {

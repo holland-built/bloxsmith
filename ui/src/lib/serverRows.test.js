@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, statusLine } from './serverRows.js'
+import { downHref } from './statusBucket.js'
 
 const host = (name, status, rank, more = {}) => ({ id: `infra/host/${name}`, name, status, rank, reasons: [], ip: '', location: '', ...more })
 const HOSTS = [
@@ -43,14 +44,24 @@ test('sorting by state puts trouble first, by IP counts in numbers, and blanks a
   assert.deepEqual(names(filterServers(rows, '', { sort: { key: 'ip', dir: 'asc' } })).slice(0, 2), ['hot', 'down'])
 })
 
-test('old links to one state still list it, and say what is not known', () => {
+test('a link to one state lists those servers and no others, and says what is not known', () => {
   assert.deepEqual(names(serversAsked(rows, 'offline')), ['down'])
-  assert.deepEqual(names(serversAsked(rows, 'error')), ['down'])
   assert.deepEqual(names(serversAsked(rows, 'not-online')), ['down', 'new', 'tired', 'quiet'])
   assert.equal(serversAsked(rows, undefined), rows)
-  assert.equal(statusLine('offline', 1, {}), '1 server not online.')
-  assert.equal(statusLine('error', 0, { short: true }), 'No loaded servers are not online.')
-  assert.equal(statusLine('offline', 0, { failed: true }), 'Servers could not be loaded, so it is not known which are not online.')
+  assert.equal(statusLine('offline', 1, {}), '1 server offline.')
+  assert.equal(statusLine('error', 0, { short: true }), 'No loaded servers are in error.')
+  assert.equal(statusLine('offline', 0, { failed: true }), 'Servers could not be loaded, so it is not known which are offline.')
+})
+
+test('the Offline list and the count agree: a connected server in error is not in it', () => {
+  const list = [{ name: 'a', status: 'offline' }, { name: 'b', status: 'error' }, { name: 'c', status: 'online' }].map((h) => ({ raw: { ...h, reasons: [] } }))
+  const asked = (status) => serversAsked(list, status).map((r) => r.raw.name)
+  assert.match(serverCounts(list), /· 1 offline · 1 with an error/)
+  assert.deepEqual([asked('offline'), asked('error'), asked('offline-or-error')], [['a'], ['b'], ['a', 'b']])
+  assert.equal(statusLine('offline-or-error', 2, {}), '2 servers offline or in error.')
+  // Overview's count of both links to the list of both.
+  assert.deepEqual(asked(downHref(list.map((r) => r.raw)).split('=')[1]), ['a', 'b'])
+  assert.equal(downHref([{ status: 'offline' }, { status: 'online' }]), '#infra?status=offline')
 })
 
 const NOW = Date.parse('2026-12-28T12:00:00Z')

@@ -82,15 +82,15 @@ test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([
       await open(page, '#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
       const line = list.locator('[data-landing-filter]');
-      await expect(line).toContainText('2 servers not online.');
+      await expect(line).toContainText('2 servers offline.');
       await expect(names(page)).toHaveText(['dal-a', 'dal-b']);
       await expect(list).toBeFocused();
       await line.getByRole('button', { name: 'Clear filter' }).click();
       await expect(line).toHaveCount(0);
       await expect(names(page)).toHaveCount(7);
       await page.goBack();
-      await expect(line).toContainText('2 servers not online.');
-      // Waiting has its word here too, and is not among those not online.
+      await expect(line).toContainText('2 servers offline.');
+      // Waiting has its word here too, and is not among those offline.
       await expect(list).not.toContainText('new-a');
       await page.evaluate(() => { location.hash = 'infra'; });
       await expect(list.getByRole('row', { name: /new-a/ })).toContainText('Waiting to be set up');

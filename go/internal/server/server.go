@@ -82,6 +82,9 @@ type Deps struct {
 	// keyed by the pinned credential's TenantTag so one key never gets
 	// another's answer.
 	logins sync.Map
+	// homeAccounts is the Portal account each key belongs to (first_seen.go).
+	homeAccountsMu sync.Mutex
+	homeAccounts   map[string]homeAccount
 	// demoDataMu lets one Remove demo data run at a time, so two
 	// presses cannot make the same space twice.
 	demoDataMu sync.Mutex

@@ -2,7 +2,7 @@ import { pastSeconds } from './dates.js'
 import { itemHref } from './itemHref.js'
 import { issueWord, plainMessage } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
-import { saysOffline, statusBucket } from './statusBucket.js'
+import { downHref, saysOffline, statusBucket } from './statusBucket.js'
 
 // The open issues on Overview's service board, worst first, each with the page
 // that fixes it. Built from the same feeds as the board's measures, so the two
@@ -42,7 +42,7 @@ export function inboxRows({ hosts, zones, incidents, signals, sec }) {
   if (badZones && !(incidents ?? []).some((i) => i.category === ZONES)) rows.push({ key: ZONES, sev: PROBLEM_SEV.zoneIssues, title: zonesTitle, sub: '', ...FIX[ZONES] })
   const offline = hosts ? hosts.filter((h) => isOffline(h.status)).length : 0
   if (offline) {
-    rows.push({ key: 'hosts-offline', sev: 'crit', title: `${fmt(offline)} of ${fmt(hosts.length)} ${hosts.length === 1 ? 'host' : 'hosts'} ${offline === 1 ? 'is' : 'are'} not online`, sub: '', href: '#infra?status=offline', ask: 'Which hosts are not online?' })
+    rows.push({ key: 'hosts-offline', sev: 'crit', title: `${fmt(offline)} of ${fmt(hosts.length)} ${hosts.length === 1 ? 'host' : 'hosts'} ${offline === 1 ? 'is' : 'are'} not online`, sub: '', href: downHref(hosts), ask: 'Which hosts are not online?' })
   }
   if (sec && sec.critical + sec.high > 0) {
     rows.push({ key: 'security', sev: sec.critical ? 'crit' : 'warn', title: `${fmt(sec.critical + sec.high)} critical or high security events`, sub: sec.note, href: '#security?severity=high', ask: 'Which domains are on threat lists?' })
@@ -71,7 +71,7 @@ export const serverId = (id) => (typeof id === 'string' && id.startsWith('infra/
 /** The earliest of these times (Unix seconds), or null when there is none. */
 export const oldest = (times) => { const t = Math.min(...times.map((v) => v ?? Infinity)); return Number.isFinite(t) ? t : null }
 
-/** What goes before the longest of several times: true only as far as each one is known. */
+/** What goes before the longest of several times: true only when each start is known, not first seen. */
 const longestOf = (times) => (times.length < 2 ? '' : times.includes(null) ? 'longest known' : 'longest')
 
 /** "3 servers are offline". One in error may still be connected, so it is not called offline. */
@@ -103,10 +103,10 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
   if (down.length) {
     const { h, name, since, seen } = down[0]
-    const time = { since, seen, offline: true, longest: longestOf(down.map(({ at }) => at)) }
+    const time = { since, seen, offline: true, longest: longestOf(down.map(({ since }) => since)) }
     const title = offlineTitle(down.map(({ h }) => h))
     if (down.length === 1 && (h.name || h.ip)) item(0, 'server', name, h, title, h.ip || h.status, 'crit', seen, time)
-    else add(0, { key: 'servers-offline', title, sub: named(down.map(({ name }) => name), 4), sev: 'crit', ...time, href: '#infra?status=offline', action: 'Open servers' })
+    else add(0, { key: 'servers-offline', title, sub: named(down.map(({ name }) => name), 4), sev: 'crit', ...time, href: downHref(hosts), action: 'Open servers' })
   }
   // Serious security events are one line, so a busy day of them does not push
   // everything else off the list. Its small line names the domains seen most.

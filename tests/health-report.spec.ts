@@ -47,6 +47,8 @@ test('ready is listed with the other reports, with problems highest first and fi
   await expect(report(page).locator('.hr-tiles > li')).toHaveCount(5);
   await expect(report(page).locator('.hr-passed')).not.toHaveAttribute('open');
   await expect(report(page)).toContainText('What this report could not see');
+  // Its durations are fixed when it is read, so it says when that was.
+  await expect(report(page).locator('[data-report-facts]')).toContainText(/Last read ?Dec 10, 2026, 11:42 AM/);
   await expect(report(page)).toContainText('Dallas');
   fs.mkdirSync('mockups', { recursive: true });
   fs.writeFileSync('mockups/health-report.aria.yml', await page.locator('main').ariaSnapshot());
@@ -147,6 +149,7 @@ for (const theme of ['light', 'dark']) {
     await expect(report(page).locator('.hr-grid')).toHaveCSS('break-inside', 'auto');
     await expect(report(page).locator('.hr-problem').first()).toHaveCSS('break-inside', 'avoid');
     await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');
+    await expect(report(page).getByText('Dec 10, 2026, 11:42 AM')).toBeVisible();
     expect(await report(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(report(page).locator('.hr-passed-print')).toBeVisible();
     await expect(report(page).locator('.hr-affected')).not.toBeVisible();

@@ -6,7 +6,7 @@ import { healthMetric } from '../../lib/dnsHealth.js'
 import { reading as dnsReading } from '../../lib/dnsCompare.js'
 import { countedOf, sampleSince } from '../../lib/sampleCount.js'
 import { sliceState } from '../../lib/data.js'
-import { statusBucket } from '../../lib/statusBucket.js'
+import { downHref, statusBucket } from '../../lib/statusBucket.js'
 import { dataVia, mergeVia } from '../../lib/via.js'
 import { formatTime } from '../../lib/dates.js'
 import { noun } from '../../lib/plainWords.js'
@@ -115,7 +115,7 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
     { name: 'IPAM', href: '#network?minUtil=90&links=1', state: null, partial: totals.degraded === true, n: crit, nearlyFull: nearlyFullCount(subnets), of: typeof totals.subnets === 'number' ? totals.subnets : null,
       measure: m(crit !== null, data.loading, `${n0(crit)} of ${n0(totals.subnets)} ${noun(totals.subnets, 'network')} 90% full or more`),
       scope: crit !== null && typeof totals.subnetsWarn === 'number' ? `${n0(totals.subnetsWarn - crit)} more at 70–89% · all networks` : '' },
-    { name: 'Hosts', href: '#infra?status=offline', state: null, partial: hostsShort, n: offline, of: sliceOk('hosts') ? hosts.length : null,
+    { name: 'Hosts', href: downHref(hosts), state: null, partial: hostsShort, n: offline, of: sliceOk('hosts') ? hosts.length : null,
       measure: m(offline !== null, data.loading, `${n0(offline)} of ${n0(hosts.length)} not online`),
       scope: offline !== null ? (typeof totals.hosts === 'number' && hosts.length >= totals.hosts ? 'all hosts' : `${n0(hosts.length)} loaded of ${n0(totals.hosts)}`) : '' },
     { name: 'Security', href: '#security', state: svcState('Security'), partial: notFull(svcState('Security')) || (secOk && events.truncated === true), n: secBad,

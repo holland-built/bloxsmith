@@ -36,5 +36,12 @@ export function statusBucket(s) {
 /** Offline and nothing else: a host in error, inactive or half set up is in the same bucket, and may still be connected. */
 export const saysOffline = (s) => String(s ?? '').trim().toLowerCase() === 'offline'
 
+/**
+ * The link from a count of the hosts in the "offline" bucket to the list of the
+ * same hosts. The Offline list holds only those that are, so when another is
+ * counted the link asks for both.
+ */
+export const downHref = (hosts) => (hosts.every((h) => statusBucket(h.status) !== 'offline' || saysOffline(h.status)) ? '#infra?status=offline' : '#infra?status=offline-or-error')
+
 /** A host Infoblox says is still to be set up. It is "other" above: not online, and not down. */
 export const isWaiting = (s) => String(s ?? '').trim().toLowerCase() === 'pending'

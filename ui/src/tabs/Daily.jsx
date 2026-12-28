@@ -10,7 +10,7 @@ import { cmpMaybe, DASH, freeOf, num } from '../lib/measured.js'
 import { UTIL_CRIT, utilBand } from '../lib/utilBands.js'
 import { hostStatusWord, issueWord } from '../lib/plainWords.js'
 import Tip from '../components/Tip.jsx'
-import { statusBucket } from '../lib/statusBucket.js'
+import { downHref, statusBucket } from '../lib/statusBucket.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Daily.css'
 import { whereOf } from './overview/model.js'
@@ -183,8 +183,8 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, zonesCut,
   // subnets, not links, is offered underneath.
   const critSubnets = subnets.filter((s) => utilBand(Number(s.util) || 0) === 'crit')
   const critReal = critSubnets.filter((s) => (Number(s.cidr) || 0) <= 28)
-  // Offline or in error, the same rule as Overview's Hosts row, Infra's
-  // "offline" filter and the Best practices check, so the four agree.
+  // Offline or in error, the same rule as Overview's Hosts row, the list
+  // both link to (downHref) and the Best practices check, so the four agree.
   // Pending, degraded and unknown hosts are not counted as down.
   const badHosts = hosts.filter((h) => statusBucket(h.status) === 'offline')
   const badZones = zonesWithIssues(zones)
@@ -214,7 +214,7 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, zonesCut,
       detail: `${critReal.length.toLocaleString()} without tiny networks (8 addresses or fewer).`,
     },
     {
-      key: 'hosts', name: 'Hosts', unit: 'not online', value: counts.hosts.n, ok: counts.hosts.word, sev: PROBLEM_SEV.hostsDown, hash: 'infra?status=offline', status: unread(meta.hosts, counts.hosts.n),
+      key: 'hosts', name: 'Hosts', unit: 'not online', value: counts.hosts.n, ok: counts.hosts.word, sev: PROBLEM_SEV.hostsDown, hash: downHref(hosts).slice(1), status: unread(meta.hosts, counts.hosts.n),
       of: hosts.length,
       detail: `${hosts.length.toLocaleString()} hosts loaded.` +
         (badHosts.length ? ' ' + Object.entries(byStatus).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n.toLocaleString()} ${k}`).join(', ') + '.' : ''),
