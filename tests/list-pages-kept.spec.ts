@@ -1,0 +1,263 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { allPages, forward, next, previous, range } from './pager';
+
+// What turning a page must not lose: rows the server still has, a form somebody
+// is filling in, ticks, the rows on screen when the next read fails, and the way
+// Back. The plain paging is in list-pages.spec.ts. Every answer is made up.
+
+test.use({ timezoneId: 'America/New_York', locale: 'en-US', viewport: { width: 1440, height: 900 } });
+
+const two = (i: number) => String(i).padStart(3, '0');
+const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
+const event = (i: number) => ({ qname: `name-${two(i)}.example`, event_time: new Date(FIXED_NOW.getTime() - i * 3000).toISOString(), severity: 'HIGH', policy_action: 'BLOCK', device: `device-${i}`, network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${i}` });
+const EVENTS = Array.from({ length: 130 }, (_, i) => event(i));
+const hub = (events: object[]) => ({ availability: 'ok', complete: false, truncated: true, counted: 130, returned: events.length, events, blocked: 130, logged: 0, counts: { critical: 0, high: 130, medium: 0, low: 0 } });
+const LOOK_AND_CHANGE = { known: true, tenant: 'mock/-', label: 'Mock', writable: true };
+
+async function world(page: Page) {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await installBaselineWorld(page);
+  await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: LOOK_AND_CHANGE }));
+}
+
+async function security(page: Page) {
+  await world(page);
+  const w = { failing: false, all: 0 };
+  await page.route('**/api/hub/security*', (r) => {
+    const url = r.request().url();
+    if (url.includes('severity=high')) return r.fulfill({ json: hub(EVENTS) });
+    if (!url.includes('list=all')) return r.fulfill({ json: hub(EVENTS.slice(0, 50)) });
+    w.all += 1;
+    return r.fulfill({ json: w.failing ? { availability: 'error', reason: 'Test reason', events: [], counts: {} } : hub(EVENTS) });
+  });
+  return w;
+}
+const events = (page: Page) => page.locator('[data-sec-list]');
+
+test('Security, All: Next goes past the 50 events listed at first, and every event can be reached', async ({ page }) => {
+  const w = await security(page);
+  await page.goto('/#security');
+  await expect(range(events(page))).toHaveText('1 to 12 of 50 names in the newest 50 events', { timeout: 20_000 });
+  await forward(events(page), 4);
+  await expect(range(events(page))).toHaveText('49 to 50 of 50 names in the newest 50 events');
+  expect(w.all, 'opening and paging the newest events reads nothing more').toBe(0);
+  // The page that was not full is filled before it is left.
+  await next(events(page)).click();
+  await expect(range(events(page))).toHaveText('49 to 60 of 130 names');
+  await expect(next(events(page))).toBeFocused();
+  expect(w.all).toBeGreaterThan(0);
+  await page.reload();
+  await expect(range(events(page))).toHaveText('49 to 60 of 130 names', { timeout: 20_000 });
+  while (await previous(events(page)).getAttribute('aria-disabled') === null) await previous(events(page)).click();
+  const names = await allPages(events(page), events(page).locator('.sec-name'));
+  expect(names).toEqual(EVENTS.map((e) => e.qname));
+});
+
+test('Security, All: when the older events cannot be read, the names stay, it says so, and Next asks again', async ({ page }) => {
+  const w = await security(page);
+  w.failing = true;
+  await page.goto('/#security');
+  await expect(range(events(page))).toContainText('1 to 12', { timeout: 20_000 });
+  await forward(events(page), 4);
+  await next(events(page)).click();
+  await expect(events(page).getByRole('alert')).toHaveText("Couldn't load the older events.");
+  await expect(events(page).locator('.sec-name')).toHaveText(['name-048.example', 'name-049.example']);
+  w.failing = false;
+  await next(events(page)).click();
+  await expect(range(events(page))).toHaveText('49 to 60 of 130 names');
+  await expect(events(page).getByRole('alert')).toHaveCount(0);
+});
+
+test('Security: Back from the critical or high list opens the same filter and page', async ({ page }) => {
+  await security(page);
+  await page.goto('/#security');
+  await expect(range(events(page))).toContainText('1 to 12', { timeout: 20_000 });
+  await events(page).getByLabel('Filter names or devices').fill('name');
+  await expect(range(events(page))).toHaveText('1 to 12 of 130 names');
+  await forward(events(page), 2);
+  await page.evaluate(() => { window.location.hash = '#security?severity=high'; });
+  await expect(events(page).locator('[data-landing-filter]')).toBeVisible();
+  await expect(range(events(page))).toHaveText('1 to 12 of 130 names');
+  await forward(events(page), 1);
+  await page.goBack();
+  await expect(events(page).locator('[data-landing-filter]')).toHaveCount(0);
+  await expect(events(page).getByLabel('Filter names or devices')).toHaveValue('name');
+  await expect(range(events(page))).toHaveText('25 to 36 of 130 names');
+});
+
+test('a form open on a row keeps what was typed while the page is turned', async ({ page }) => {
+  await world(page);
+  const base = dataPayload();
+  const subnets = Array.from({ length: 40 }, (_, i) => ({ id: `ipam/subnet/m${i}`, addr: `10.100.${i}.0`, cidr: 24, name: `net-${two(i)}`, site: '–', total: 1000, used: 999 - i, util: Math.round((999 - i) / 10) }));
+  const zones = Array.from({ length: 40 }, (_, i) => ({ id: `dns/auth_zone/z${i}`, fqdn: `zone-${two(i)}.example.`, view: 'inside', records: 0, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false }));
+  await page.route('**/api/data*', (r) => r.fulfill({ json: { ...structuredClone(base), subnets, zones, _totals: { ...base._totals, degraded: false, subnets: 40, subnetsWarn: 40 } } }));
+
+  await page.goto('/#dns');
+  const dns = panel(page, 'dns-zones');
+  await dns.getByRole('button', { name: 'Add record', exact: true }).first().click({ timeout: 20_000 });
+  const name = dns.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('half-typed');
+  await dns.getByLabel('Value').fill('192.0.2.10');
+  await next(dns).click();
+  await expect(range(dns)).toHaveText('13 to 24 of 40 zones');
+  await expect(name).toBeHidden();
+  await expect(dns.locator('tr[data-list-row]:visible')).toHaveCount(12);
+  await previous(dns).click();
+  await expect(name).toBeVisible();
+  await expect(name).toHaveValue('half-typed');
+  await expect(dns.getByLabel('Value')).toHaveValue('192.0.2.10');
+
+  await page.goto('/#network');
+  const nets = panel(page, 'network-exhaustion');
+  await nets.locator('tr[data-list-row]').first().locator('[data-row-menu]').click({ timeout: 20_000 });
+  await page.getByRole('menuitem', { name: 'Return an IP' }).click();
+  const ip = nets.getByPlaceholder('Full IP address');
+  await ip.fill('10.100.0.77');
+  await next(nets).click();
+  await expect(range(nets)).toHaveText('11 to 20 of 40 networks');
+  await expect(ip).toBeHidden();
+  await previous(nets).click();
+  await expect(ip).toBeVisible();
+  await expect(ip).toHaveValue('10.100.0.77');
+});
+
+test('a link to one record finds it past the first 200, and opens it on its page', async ({ page }) => {
+  await world(page);
+  const ZONE = { id: 'dns/auth_zone/z1', fqdn: 'example.com.', view: 'v1' };
+  const records = Array.from({ length: 450 }, (_, i) => ({ id: `r-${i}`, type: 'A', name_in_zone: `host-${two(i)}`, ttl: 300, dns_rdata: `192.0.2.${i % 250}`, comment: '' }));
+  const reads: number[] = [];
+  await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [ZONE], views: [{ id: 'v1', name: 'inside' }] } }));
+  await page.route('**/api/dns/records*', (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('_offset') || 0);
+    reads.push(from);
+    return r.fulfill({ json: { records: records.slice(from, from + 200), total: records.length } });
+  });
+  await page.goto('/#automate?job=records&zone=example.com&view=v1&record_id=r-430');
+  const row = page.locator('[data-record-row]').filter({ hasText: 'host-430' });
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row.getByRole('textbox').first()).toBeVisible();
+  expect(new Set(reads)).toEqual(new Set([0, 200, 400]));
+});
+
+test('Devices: a next page that fails to load leaves the list and its pager, and Next asks again; a reload opens the same page', async ({ page }) => {
+  await world(page);
+  const rows = Array.from({ length: 130 }, (_, i) => ({ cqid: `cq/d-${i}`, name: `device-${two(i)}`, type: 'Gateway', provider: 'AWS', vendor: 'v', managed: true, last_seen: '2026-01-01T09:00:00.000' }));
+  let bad = false;
+  await page.route('**/api/csp/assets?*', (r) => {
+    const at = Number(new URL(r.request().url()).searchParams.get('page') ?? 0);
+    if (bad && at > 0) return r.fulfill({ json: { availability: 'error', reason: 'timed out', rows: [], total: null } });
+    return r.fulfill({ json: { availability: 'ok', rows: rows.slice(at * 50, at * 50 + 50), total: 130, has_more: (at + 1) * 50 < 130, page: at, page_size: 50, counts: { managed: 130, unmanaged: 0, all: 130 } } });
+  });
+  await page.goto('/#assets');
+  const list = panel(page, 'assets-list');
+  await expect(range(list)).toHaveText('1 to 10 of 130 devices', { timeout: 20_000 });
+  await forward(list, 4);
+  bad = true;
+  await next(list).click();
+  await expect(list.getByRole('alert')).toHaveText("Couldn't load more: timed out");
+  await expect(range(list)).toHaveText('41 to 50 of 130 devices');
+  await expect(list.getByRole('cell', { name: 'device-040', exact: true })).toBeVisible();
+  await expect(next(list)).toBeFocused();
+  // Back a page still works, and so does trying again.
+  await previous(list).click();
+  await expect(range(list)).toHaveText('31 to 40 of 130 devices');
+  await expect(list.getByRole('alert')).toHaveCount(0);
+  await forward(list, 1);
+  await next(list).click();
+  await expect(list.getByRole('alert')).toBeVisible();
+  bad = false;
+  await next(list).click();
+  await expect(range(list)).toHaveText('51 to 60 of 130 devices');
+  await expect(list.getByRole('alert')).toHaveCount(0);
+  await page.reload();
+  await expect(range(list)).toHaveText('51 to 60 of 130 devices', { timeout: 20_000 });
+  await expect(list.getByRole('cell', { name: 'device-050', exact: true })).toBeVisible();
+});
+
+test('unused networks: with a filter Next goes on to the next networks read, and the line says which were looked at', async ({ page }) => {
+  await world(page);
+  const unused = Array.from({ length: 120 }, (_, i) => ({ id: `u-${i}`, name: i % 10 === 0 ? `lab-${two(i)}` : `other-${two(i)}`, addr: `10.60.${i}.0`, cidr: 24, total: 256, used: 2, util: 1, site: 'Lab', cloud: '' }));
+  await page.route('**/api/ipam/subnets/unused*', (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('offset') || 0);
+    return r.fulfill({ json: { subnets: unused.slice(from, from + 50), offset: from, limit: 50, more: from + 50 < 120 } });
+  });
+  await page.goto('/#network?unused=1');
+  const list = panel(page, 'network-exhaustion');
+  const names = list.locator('tr[data-list-row]');
+  await expect(names).toHaveCount(10, { timeout: 20_000 });
+  await list.getByRole('textbox', { name: 'Filter these networks' }).fill('lab-');
+  await expect(names).toHaveCount(5);
+  await expect(list).toContainText('The filter looks at networks 1 to 50 only.');
+  await next(list).click();
+  await expect(list).toContainText('The filter looks at networks 51 to 100 only.');
+  await expect(names).toHaveCount(5);
+  await expect(names.first()).toContainText('10.60.50.0');
+  await next(list).click();
+  // The last read holds 20, and the line does not claim 50.
+  await expect(list).toContainText('The filter looks at networks 101 to 120 only.');
+  await expect(names).toHaveCount(2);
+  await expect(next(list)).toHaveAttribute('aria-disabled', 'true');
+  await previous(list).click();
+  await expect(names.first()).toContainText('10.60.50.0');
+});
+
+test('Website suggestions: ticks stay through pages and a refresh, except where the warning changed', async ({ page }) => {
+  await world(page);
+  const busiest = Array.from({ length: 30 }, (_, i) => `site-${two(i)}.example.com`);
+  let risky: object[] = [];
+  const sent: any[] = [];
+  await page.route('**/api/lists/**', (route) => {
+    const path = new URL(route.request().url()).pathname.slice('/api/lists/'.length);
+    const send = (body: object) => route.fulfill({ json: { ok: true, tenant: 'mock/-', ...body } });
+    if (path === 'targets') return send({ lists: [{ id: 42, name: 'Office websites' }] });
+    if (path === 'suggestions') return send({ busiest, inforank: [], risky, unchecked: [] });
+    if (path === 'watches') return send({ watches: {} });
+    if (path === 'proposals') return send({ proposals: [] });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    return send({ list: { id: 42, name: 'Office websites' }, account: 'mock/-', to_add: body.domains, drop: [], policies_known: true, other_policies: [], fingerprint: 'f', dry_run: true });
+  });
+  await page.goto('/#security?tab=suggestions');
+  const table = page.getByRole('table', { name: 'Suggested websites' });
+  const box = table.locator('xpath=..');
+  await table.getByLabel('site-001.example.com').check({ timeout: 20_000 });
+  await table.getByLabel('site-002.example.com').check();
+  await forward(box, 1);
+  await table.getByLabel('site-013.example.com').check();
+  // What is ticked where nobody can see it is named.
+  await expect(box).toContainText('Selected on other pages (2) site-001.example.com, site-002.example.com');
+  risky = [{ domain: 'site-002.example.com', class: 'Phishing', level: 3 }];
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(box).toContainText('Selected on other pages (1) site-001.example.com');
+  await expect(table.getByLabel('site-013.example.com')).toBeChecked();
+  await previous(box).click();
+  await expect(table).toContainText('Risky');
+  await expect(table.getByLabel('site-001.example.com')).toBeChecked();
+  await expect(table.getByLabel('site-002.example.com')).not.toBeChecked();
+  await page.getByRole('combobox', { name: 'Custom list' }).selectOption('42');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  expect(sent.at(-1).domains.toSorted()).toEqual(['site-001.example.com', 'site-013.example.com']);
+});
+
+// The owner, 2026-12-28: pages, not a box that scrolls inside the page.
+for (const [hash, tab] of [['network', /^Leases/], ['network', /^IP spaces/], ['security', /^Exposure/], ['infra', /^Health/], ['incidents', null], ['overview', null], ['daily', null], ['audit', null]] as const) {
+  test(`#${hash}${tab ? ` ${tab.source.slice(1)}` : ''}: no list scrolls inside its own box`, async ({ page }) => {
+    await world(page);
+    const many = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
+    const ok = (rows: object[]) => ({ availability: 'ok', status: 'ok', complete: true, count: rows.length, rows, data: { rows, count: rows.length } });
+    await page.route('**/api/csp/dhcp-leases*', (r) => r.fulfill({ json: ok(many(160, (i) => ({ address: `10.5.0.${i + 1}`, hostname: `laptop-${i}`, ends: '2027-01-01T00:00:00Z', hardware: 'aa', state: 'used' }))) }));
+    await page.route('**/api/csp/exposures*', (r) => r.fulfill({ json: ok(many(60, (i) => ({ id: `e${i}`, title: `Exposure ${i}`, status: 'open' }))) }));
+    await page.route('**/api/csp/exposed-hostnames*', (r) => r.fulfill({ json: ok(many(60, (i) => ({ hostname: `host-${i}.example.com` }))) }));
+    await page.route('**/api/csp/onprem-hosts*', (r) => r.fulfill({ json: ok(many(60, (i) => ({ app_count: 1, apps: [], name: `host-${i}`, ophid: `o-${i}` }))) }));
+    await page.route('**/api/incidents*', (r) => r.fulfill({ json: { incidents: [], signals: many(60, (i) => ({ category: 'dns-ttl-anomaly', entity_id: `zone-${i}`, entity_type: 'zone', severity: 'warn', message: `Zone ${i}`, detected_at: 1_767_225_600 })), signals_total: 60, signals_truncated: false, signals_degraded: false, _meta: {} } }));
+    await page.goto(`/#${hash}`);
+    if (tab) await page.getByRole('tab', { name: tab }).click();
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('main :is(table, li, p):visible').first()).toBeVisible({ timeout: 20_000 });
+    const boxes = await page.locator('main').evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).map((n) => `${n.closest('[data-panel-id]')?.getAttribute('data-panel-id')}: ${n.className}`));
+    expect(boxes).toEqual([]);
+  });
+}

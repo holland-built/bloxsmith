@@ -11,6 +11,7 @@ import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
 import { Pager } from '../components/ListParts.jsx'
 import AssetManagePanel from '../components/AssetManagePanel.jsx'
+import { useKeptPage } from '../lib/listPlace.js'
 import { DEVICE_ROWS, devicePage, emptyWords, listLine, namesOf, PAGE_SIZE, tooManyLine, unknownLine } from '../lib/assetList.js'
 import { selectionCounts } from '../lib/assetManage.js'
 import AssetDetail from '../components/AssetDetail.jsx'
@@ -112,20 +113,18 @@ export default function Assets() {
     setPicked(location.hash)
   }
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
-  // A page is DEVICE_ROWS devices. The server is asked for PAGE_SIZE at a time, so most pages ask nothing.
-  const [page, setPage] = useState(0)
-  const read = readOf(page)
   const [selected, setSelected] = useState(null)
   const managed = ['true', 'false', 'all'].includes(hp.managed) ? hp.managed : gap ? 'all' : 'true'
 
+  // A page is DEVICE_ROWS devices. The server is asked for PAGE_SIZE at a time, so most pages ask nothing.
   // Any change to what is being asked for puts you back on page 1. Without
   // this, narrowing a 2,620-asset list to 12 while sitting on page 4 leaves
   // you on an offset past the end of the new result — an empty table that
   // looks exactly like "your filter matched nothing". Set while rendering, so
   // the old page of the new question is never asked for.
   const asked = [q, type, gap, managed, sort.key, sort.dir].join('|')
-  const [askedFor, setAskedFor] = useState(asked)
-  if (askedFor !== asked) { setAskedFor(asked); setPage(0) }
+  const [page, setPage] = useKeptPage('devices', asked)
+  const read = readOf(page)
 
   const url = useMemo(
     () => buildUrl({ q, type, gap, managed, sort: sort.key, dir: sort.dir, page: read }),
@@ -165,7 +164,7 @@ export default function Assets() {
     const changed = () => {
       // An open device is a step of its own on a phone, so that step goes with it.
       if (window.history.state?.deviceOpen) window.history.back()
-      setSelected(null); setPage(0)
+      setSelected(null)
     }
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
@@ -442,14 +441,17 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
   const sameRead = !!held && readOf(held.page) === readOf(page)
   const failed = failedRead(list)
   const waiting = !good && list.loading && !list.error && !!held
-  const stale = failed && sameRead && held.sort.key === sort.key && held.sort.dir === sort.dir
-  const d = good ?? (waiting || stale ? held.data : list.data)
-  const unavailable = failed && !stale
+  const sameList = failed && held?.sort.key === sort.key && held.sort.dir === sort.dir
+  const stale = sameList && sameRead
+  // The next devices could not be read: the ones on screen stay, and Next asks again.
+  const nextFailed = sameList && !sameRead
+  const d = good ?? (waiting || sameList ? held.data : list.data)
+  const unavailable = failed && !sameList
   const rows = d?.rows ?? []
   const total = typeof d?.total === 'number' ? d.total : null
   const hasMore = d?.has_more === true
   // While the next read is on its way, the page is the one its rows are from.
-  const on = devicePage(rows, waiting && !sameRead ? held.page : page, { total, more: hasMore })
+  const on = devicePage(rows, (waiting && !sameRead) || nextFailed ? held.page : page, { total, more: hasMore })
   const visible = on.rows
   // An IP or MAC was searched (assetsearch.go). That search only sees devices
   // synced in the last 7 days, so the page says so, and Provider becomes
@@ -549,7 +551,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     return () => window.removeEventListener('popstate', onPop)
   }, [onSelect])
 
-  const pager = <Pager page={on} onPage={onPage} what="devices" of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
+  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === page ? list.refetch() : onPage(to))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
 
   return (
     // Full width: the box holds the list and the device beside it, so the table's
@@ -640,8 +642,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                     rows={visible}
                     // After an address search, Provider is which sources saw the device.
                     columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}
-                    maxHeight={null}
-                    stickyHeader
+                    what="devices"
                     sort={sort}
                     onSort={handleSort}
                     rowKey={(r) => r.cqid}

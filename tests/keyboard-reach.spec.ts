@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { next, range } from './pager';
 import { installBaselineWorld } from './page-fixtures';
 import type { Locator } from '@playwright/test';
 
@@ -181,14 +182,10 @@ test('incidents: the action drawer paints a real surface, not the scrim', async 
   expect(bg, 'the drawer background is indistinguishable from the scrim').not.toBe(scrim);
 });
 
-// ---------- a table that scrolls can be scrolled from the keyboard ----------
+// ---------- every row of a long table can be reached from the keyboard ----------
 //
-// Host Apps has no sortable heading and no clickable row, so once its rows
-// overflow the box there was nothing in it a keyboard could land on. Chrome and
-// Firefox make such a box focusable by themselves; Safari does not, and axe
-// reported it on three panels of the live estate (`scrollable-region-focusable`:
-// dns-services, dns-dnssec-health, and Infra's old Host Health). The attribute is what is
-// asserted, because the behaviour alone already passes in this suite's Chromium.
+// Host Apps has no sortable heading and no clickable row, so there is nothing in
+// its rows a keyboard could land on. Its pages are how the rest is reached.
 
 const hostApps = (n: number) => ({
   status: 'ok',
@@ -201,71 +198,39 @@ const hostApps = (n: number) => ({
   })),
 });
 
-const hostAppsBox = (page: import('@playwright/test').Page) =>
-  page.locator('[data-panel-id="infra-onprem-hosts"] div.overflow-y-auto');
+const hostAppsPanel = (page: import('@playwright/test').Page) => page.locator('[data-panel-id="infra-onprem-hosts"]');
 
-test('infra: a table whose rows overflow is a tab stop, shows focus, and scrolls on End', async ({ page }) => {
+test('infra: a long table is paged from the keyboard, shows focus, and nothing scrolls inside it', async ({ page }) => {
   await page.route('**/api/csp/onprem-hosts', (route) => route.fulfill({ json: hostApps(40) }));
   await page.goto('/#infra');
   await page.getByRole('tab', { name: /^Health/ }).click();
-  const box = hostAppsBox(page);
-  await expect(box.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
-  // The premise: 40 rows do not fit. Without this the rest proves nothing.
-  expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(50);
+  const panel = hostAppsPanel(page);
+  await expect(panel.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
+  await expect(range(panel)).toHaveText('1 to 12 of 40 host apps');
+  expect(await panel.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).length)).toBe(0);
 
-  await expect(box).toHaveAttribute('tabindex', '0');
-  await expect(page.getByRole('group', { name: 'Scrollable table' })).toHaveCount(1);
-
-  // Real keys, so :focus-visible is decided the way it is for a person. A
-  // scripted .focus() on a div does not satisfy Chrome's heuristic.
+  // Real keys, so :focus-visible is decided the way it is for a person.
   let reached = false;
   for (let i = 0; i < 120 && !reached; i++) {
     await page.keyboard.press('Tab');
-    reached = await box.evaluate((el) => el === document.activeElement);
+    reached = await next(panel).evaluate((el) => el === document.activeElement);
   }
-  expect(reached, 'Tab never landed on the scrolling table').toBe(true);
-  expect(await box.evaluate((el) => getComputedStyle(el).boxShadow), 'the focused table paints no ring').not.toBe('none');
-
-  await page.keyboard.press('End');
-  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(reached, 'Tab never landed on Next').toBe(true);
+  expect(await next(panel).evaluate((el) => getComputedStyle(el).outlineStyle + getComputedStyle(el).boxShadow), 'the focused button paints no ring').not.toBe('nonenone');
+  for (const at of ['13 to 24', '25 to 36', '37 to 40']) {
+    await page.keyboard.press('Enter');
+    await expect(range(panel)).toHaveText(`${at} of 40 host apps`);
+    await expect(next(panel)).toBeFocused();
+  }
+  await expect(panel.getByText('baseline-host-39')).toBeVisible();
 });
 
-test('infra: a table that fits is not given a tab stop', async ({ page }) => {
-  // One row, from the baseline world. Guards the other direction: a stop on
-  // every table, scrolling or not, would be one more Tab press per panel.
+test('infra: a table of one page is not given a tab stop', async ({ page }) => {
+  // One row, from the baseline world: a stop on every table would be one more Tab press per panel.
   await page.goto('/#infra');
   await page.getByRole('tab', { name: /^Health/ }).click();
-  const box = hostAppsBox(page);
-  await expect(box.getByText('baseline-onprem-a')).toBeVisible({ timeout: 20_000 });
-  expect(await box.evaluate((el) => el.getAttribute('tabindex'))).toBeNull();
-  await expect(page.getByRole('group', { name: 'Scrollable table' })).toHaveCount(0);
-});
-
-test('infra: the tab stop follows the rows when spacing changes without a render', async ({ page }) => {
-  // The spacing switch is a CSS variable on <html>: rows get shorter with no
-  // prop or state of the table changing. Nine rows overflow the box at
-  // comfortable spacing and fit at compact, so the stop has to come and go with
-  // the layout. This pins that behaviour; it does not tell a size observer from
-  // a check on render, because a render-only version was tried against it and
-  // also passed here.
-  await page.route('**/api/csp/onprem-hosts', (route) => route.fulfill({ json: hostApps(9) }));
-  await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Health/ }).click();
-  const box = hostAppsBox(page);
-  await expect(box.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
-  const overflow = () => box.evaluate((el) => el.scrollHeight - el.clientHeight);
-  const density = (d: string) => page.evaluate((v) => { document.documentElement.dataset.density = v; }, d);
-
-  // The premise, both halves. If either stops holding the row count is wrong
-  // for this test, not the product.
-  expect(await overflow(), 'nine rows should overflow at comfortable spacing').toBeGreaterThan(1);
-  await expect(box).toHaveAttribute('tabindex', '0');
-
-  await density('compact');
-  await expect.poll(overflow, { message: 'nine rows should fit at compact spacing' }).toBeLessThanOrEqual(1);
-  await expect.poll(() => box.evaluate((el) => el.getAttribute('tabindex'))).toBeNull();
-  await expect(page.getByRole('group', { name: 'Scrollable table' })).toHaveCount(0);
-
-  await density('comfortable');
-  await expect(box).toHaveAttribute('tabindex', '0');
+  const panel = hostAppsPanel(page);
+  await expect(panel.getByText('baseline-onprem-a')).toBeVisible({ timeout: 20_000 });
+  await expect(next(panel)).toHaveCount(0);
+  await expect(panel.locator('.list-pager')).toHaveCount(0);
 });

@@ -162,7 +162,7 @@ export const PANEL_HELP = {
   },
   'dns-dnssec-health': {
     what: 'How many zones with public names, such as .com, are signed against tampering, and the share signed. Internal zones (reverse, .local) are counted apart.',
-    look: 'The table lists only the zones with public names that are not signed, 150 at most. A .com name can still be internal; the name alone cannot tell.',
+    look: 'The table lists only the zones with public names that are not signed. A .com name can still be internal; the name alone cannot tell.',
   },
   'dns-rpz': {
     what: 'The policy zones that block or rewrite DNS answers, each with its severity, what it overrides, its type, and whether it is switched on.',
@@ -218,7 +218,7 @@ export const PANEL_HELP = {
   },
   'security-exposed-surface': {
     what: 'The names and IP addresses of yours that can be reached from the internet, side by side.',
-    look: 'Only the first 25 of each are drawn; the corner carries the full counts, or says "rows loaded" when the real total could not be confirmed. Either side can fail alone.',
+    look: 'The corner carries the full counts, or says "rows loaded" when the real total could not be confirmed. Either side can fail alone.',
   },
   'security-ctem-assets': {
     what: 'A summary of the devices Infoblox watches for exposure: how many different values of each kind were found, with a few examples.',

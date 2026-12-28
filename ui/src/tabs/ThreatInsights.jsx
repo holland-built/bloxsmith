@@ -25,7 +25,7 @@ function Section({ id, part }) {
   const rows = data?.data
   if (!Array.isArray(rows)) return <p>Could not read this section.</p>
   if (!rows.length) return <p>{devices ? 'No devices listed.' : 'No indicators listed.'}</p>
-  return <DataTable rows={rows} maxHeight={200} columns={[
+  return <DataTable rows={rows} what={devices ? 'affected devices' : 'indicators'} columns={[
     { key: devices ? 'device_name' : 'threat_indicator', label: devices ? 'Device' : 'Indicator', grow: true },
     { key: devices ? 'description' : 'threat_level', label: devices ? 'Description' : 'Threat level' },
     { key: 'total_events', label: 'Events', align: 'right', sortable: true, render: insightCount },
@@ -60,8 +60,8 @@ export default function ThreatInsights({ panelId, feed }) {
       {feed.loading ? <Skeleton h={220} /> : feed.error || !Array.isArray(rows) ? (
         <FeedUnavailable label="Couldn't load Threat insights" reason={feed.data?.unavailable || feed.error?.message} onRetry={() => feed.refetch()} />
       ) : !rows.length ? <Empty>No threat insights found</Empty> : !shown.length ? <Empty>No threat insights match{whole ? '' : ` in the ${rows.length.toLocaleString('en-US')} read. There may be more in Infoblox.`}</Empty> : (
-        <DataTable rows={shown} columns={columns} maxHeight={null} onRowClick={r => select(row === r ? null : keyOf(r))}
-          pages={{ key: find, always: true, what: 'threat insights', of: `${known ? '' : 'at least '}${outOf.toLocaleString('en-US')} threat insights` }} />
+        <DataTable rows={shown} columns={columns} onRowClick={r => select(row === r ? null : keyOf(r))}
+          narrowed={find} always what="threat insights" of={`${known ? '' : 'at least '}${outOf.toLocaleString('en-US')} threat insights`} />
       )}
       {row && <div key={id} className="text-copy space-y-2 mt-3 break-words">
         <div className="flex justify-between gap-2"><strong>{row.name}</strong><Button label="Close details" onClick={() => select(null)} /></div>

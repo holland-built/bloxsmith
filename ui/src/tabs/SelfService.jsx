@@ -615,6 +615,13 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   const fromRecord = useRef(start.record_id)
   const editFromLink = useEffectEvent(startEdit)
   const openPage = useEffectEvent(pages.openRow)
+  // Looks through every record read so far, then reads on.
+  const findRecord = useEffectEvent(() => {
+    const row = records.find((r) => r.id === fromRecord.current)
+    if (!row && list.canMore && !paged.extra.error && !editingId) { if (!paged.extra.busy) list.more(); return }
+    fromRecord.current = null
+    if (row && EDITABLE_RTYPES.includes(row.type)) { openPage(row.id); editFromLink(row) }
+  })
   useEffect(() => {
     if (!fromRecord.current || !zonesApi.data || zonesApi.kept) return
     if (!zoneId) {
@@ -625,10 +632,8 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
       return
     }
     if (!recordsApi.data || recordsApi.kept || change.sending) return
-    const row = recordsApi.data.records?.find((r) => r.id === fromRecord.current)
-    fromRecord.current = null
-    if (row && EDITABLE_RTYPES.includes(row.type)) { openPage(row.id); editFromLink(row) }
-  }, [zonesApi.data, zonesApi.kept, zoneId, recordsApi.data, recordsApi.kept, change.sending, start.zone_name, start.view])
+    findRecord()
+  }, [zonesApi.data, zonesApi.kept, zoneId, paged.extra, recordsApi.data, recordsApi.kept, change.sending, start.zone_name, start.view])
 
   // The list as it is now. Rows past the first page are dropped and can be loaded again.
   async function readAgain() {

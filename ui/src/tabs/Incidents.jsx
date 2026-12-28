@@ -561,8 +561,9 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
           {rows.length > 0 && <DataTable
             rows={rows}
             columns={columns}
-            maxHeight={420}
-            rowCap={150}
+            what="incidents"
+            of={signalsTruncated ? `${rows.length.toLocaleString()} loaded incidents` : undefined}
+            narrowed={[filter, category, severity].join('|')}
             rowKey={(s) => ackKey(s)}
             rowStyle={(s) => ({ opacity: acks[ackKey(s)] ? 0.45 : 1 })}
           />}
@@ -676,7 +677,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
           {changes && <ReadOnlyNote ro={ro} what={modern ? 'Status changes are off.' : 'Resolve and Reopen are off.'} />}
           {statusReview.closedWhy && <p role="status" className="text-note text-warn mb-2">{statusReview.closedWhy} Nothing was sent. Review it again.</p>}
           {changes && gate.box}
-          <DataTable rows={ordered} columns={columns} maxHeight={420} rowCap={150} rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
+          <DataTable rows={ordered} columns={columns} what="suggested actions" rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
           {openActionId != null && <ActionDetailDrawer actionId={openActionId} onClose={() => onOpenAction(null)} />}
         </>
       )}

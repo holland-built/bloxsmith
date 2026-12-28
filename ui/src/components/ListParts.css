@@ -7,7 +7,7 @@
 /* A cloud, or the IP space of a network, beside its name on the same line. */
 .list-tag { margin-left:10px; color:var(--color-muted); font-size:var(--text-copy); font-weight:400; white-space:nowrap }
 /* A finger needs 44px. Doubled, because index.css leaves buttons in tables small. */
-@media (pointer: coarse) { .list-sort.list-sort, .list-pick, .list-pager.list-pager button { min-height:44px } .list-pager a { display:inline-flex; align-items:center; min-height:44px } }
+@media (pointer: coarse) { .list-sort.list-sort, .list-pick, .list-pager.list-pager :is(a,button) { min-height:44px } .list-pager a { display:inline-flex; align-items:center } }
 /* The pages under a list: which rows these are on the left, Previous and Next on the right. */
 .list-pager { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin-top:12px; color:var(--color-muted); font-size:var(--text-copy); font-weight:400; font-variant-numeric:tabular-nums }
 .list-pager b { color:var(--color-txt); font-weight:600 }

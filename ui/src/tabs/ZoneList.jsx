@@ -3,7 +3,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { cutNote, sharedZones, stateWord, ttlChecked, ttlWord, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
-import { pageOf } from '../lib/evidenceRows.js'
+import { pageOf, withOpen } from '../lib/evidenceRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
@@ -38,7 +38,7 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const place = useListPlace('dns', PLACE, hp)
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(null) // the row whose form is open
   // The zone Compare views was opened from, or null while it is closed. It was
   // opened for one account and holds its zones.
   const [comparing, setComparing] = useState(null)
@@ -58,6 +58,7 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
   // Flagged zones first, so the first screen never reads all Fine while some are not.
   const rows = zoneListRows(base, place.find, { view: picked(place.pick, 'view'), cloud: picked(place.pick, 'cloud'), sort: place.sort, notSigned })
   const page = pageOf(rows, place.page)
+  const drawn = withOpen(page.rows, zones.some((z) => z.id === open?.raw.id) ? open : null)
   useListReturn(hp, rows.length > 0)
   // The zone read has no record counts, servers or change times (normZones),
   // so those columns are not drawn rather than filled with dashes. Records
@@ -98,19 +99,19 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
       {counted && <SortTh {...sort} by="records" first="desc">Records</SortTh>}
       <SortTh {...sort} by="ttl">Cache time</SortTh><th>DNSSEC</th><SortTh {...sort} by="issues" first="desc">State</SortTh><th>Actions</th>
     </tr></thead>
-      <tbody>{page.rows.map(({id,raw:z,status,records}) => <Fragment key={id}>
-        <tr className={open === id ? 'selected' : ''} data-list-row={id}>
+      <tbody>{drawn.map((row) => { const { id, raw: z, status, records } = row; const off = !page.rows.includes(row); return <Fragment key={id}>
+        <tr hidden={off} className={open?.id === id ? 'selected' : ''} data-list-row={id}>
           <td><ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view}>{bare(z.fqdn)}</ItemLink>{z.cloud && <span className="list-tag" title={z.cloud_detail || undefined}>{z.cloud}</span>}</td>
           <td>{z.view || 'Not known'}</td>
           {counted && <td>{records?.toLocaleString()}</td>}
           <td className="text-muted">{ttlWord(z.ttl)}</td>
           <td className="text-muted">{signingWord(z.dnssec_status)}{hasZoneKeys(z) && <ZoneKeys zone={z} />}</td>
           <td className={status && status.tone !== 'neutral' ? 'text-warn' : 'text-muted'}>{stateWord(status)}</td>
-          <td><button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
-            data-add-to={id} onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>
+          <td><button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open?.id === id}
+            data-add-to={id} onClick={() => setOpen(open?.id === id ? null : row)}>Add record</button></td>
         </tr>
-        {open === id && <tr className="zone-panel"><td colSpan={width}><Suspense fallback={<Skeleton h={180} />}><AddRecord onApplying={setApplying} zone={z} named={named(z)} target={guarded} close={() => close(id)} /></Suspense></td></tr>}
-      </Fragment>)}</tbody>
+        {open?.id === id && <tr hidden={off} className="zone-panel"><td colSpan={width}><Suspense fallback={<Skeleton h={180} />}><AddRecord onApplying={setApplying} zone={z} named={named(z)} target={guarded} close={() => close(id)} /></Suspense></td></tr>}
+      </Fragment> })}</tbody>
     </table>
     </ViaScope.Provider>}
     <ViaLine via={mergeVia([via, ...keyVias])} />

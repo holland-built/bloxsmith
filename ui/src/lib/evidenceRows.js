@@ -19,6 +19,9 @@ export function pageOf(rows, page, size = PAGE_ROWS) {
   return { at, rows: on, from: from + 1, to: from + on.length, next: from + on.length < rows.length }
 }
 
+/** The rows of a page and the one with a form open, so turning the page only hides what was typed. */
+export const withOpen = (on, row) => (!row || on.some((r) => r.id === row.id) ? on : [...on, row])
+
 /**
  * Where Next goes when the server has rows that are not loaded: `read` says to
  * load more first. A page that is not full yet is filled before it is left, so

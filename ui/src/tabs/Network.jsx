@@ -10,6 +10,7 @@ import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
+import { Paged } from '../components/ListParts.jsx'
 import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { usePageRequest, setHashParams } from '../lib/hash.js'
@@ -30,7 +31,7 @@ import NetworkList from './NetworkList.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { useCloudPlan } from '../lib/cloudPlanReads.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
-import { leaseNoMatch, leasesShown, readNote } from '../lib/cappedLists.js'
+import { cutAt, leaseNoMatch, leasesShown, readNote } from '../lib/cappedLists.js'
 import Select from '../components/ax/Select.jsx'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
@@ -342,8 +343,8 @@ function Overlaps({ panelId, overlaps, only, hp, opened }) {
         {groups.length === 0 ? (
         <Empty>{only ? `${onlyName} shares no address range with another IP space.` : 'No address range is used in more than one IP space.'}</Empty>
       ) : (
-        <ul className="flex flex-col gap-1 mt-1 max-h-[420px] overflow-auto">
-          {groups.map((g, i) => {
+        <Paged rows={groups} what="ranges" narrowed={only}>{(rows) => <ul className="flex flex-col gap-1 mt-1">
+          {rows.map((g, i) => {
             const isOpen = open === g.range
             return (
               <li key={g.range}>
@@ -394,7 +395,7 @@ function Overlaps({ panelId, overlaps, only, hp, opened }) {
               </li>
             )
           })}
-        </ul>
+        </ul>}</Paged>
         )}
         </>
       )}
@@ -507,7 +508,7 @@ function DhcpLeases({ panelId, dhcp, lease, repeat, find, only }) {
         <Empty>{leaseNoMatch(dhcp.data)}</Empty>
       ) : (
         <div className="mt-2.5">
-          <DataTable rows={tableRows} columns={columns} maxHeight={420} rowCap={150} stickyHeader emptyText="no leases match" />
+          <DataTable rows={tableRows} columns={columns} what="leases" of={cutAt(dhcp.data) === null ? undefined : `${tableRows.length.toLocaleString()} loaded leases`} narrowed={`${q}|${state}`} emptyText="no leases match" />
           {leasesNote && (
             <p data-leases-partial="" className="mt-1 text-note text-dim">
               {leasesNote} A search covers only those, so a lease may be missing from this list.

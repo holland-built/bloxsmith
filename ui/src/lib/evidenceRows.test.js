@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countLine, cutMiddle, filterChoices, matchingRows, nextPage, PAGE_ROWS, pageOf } from './evidenceRows.js'
+import { countLine, cutMiddle, filterChoices, matchingRows, nextPage, PAGE_ROWS, pageOf, withOpen } from './evidenceRows.js'
 
 const rows = Array.from({ length: 300 }, (_, i) => ({ id: i, title: `10.0.${i}.0/24`, note: i === 151 ? 'Reykjavik' : '', sort: { free: i === 7 ? null : i === 9 ? 0 : 300 - i } }))
 const titles = (list) => list.map((r) => r.title)
@@ -61,4 +61,13 @@ test('a long name loses its middle and keeps both ends', () => {
   assert.equal(cutMiddle('abcdefghij', 5), 'ab…ij')
   assert.equal(cutMiddle('abcdefghij', 6), 'abc…ij')
   assert.equal(cutMiddle('abcdefghij', 2), 'a…')
+})
+
+test('a row with a form open stays drawn on every page, once', () => {
+  const on = pageOf(rows, 1).rows
+  assert.equal(withOpen(on, null), on)
+  assert.equal(withOpen(on, on[3]), on)
+  // The list was read again: the same row is another object.
+  assert.equal(withOpen(on, { ...on[3] }), on)
+  assert.deepEqual(withOpen(on, rows[0]), [...on, rows[0]])
 })

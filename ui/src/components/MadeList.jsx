@@ -208,7 +208,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
     )
   }
 
-  // The lines, a job with its items as one, and then the rows of this page.
+  // The lines, a job with its items as one, and then the rows of this page, the only ones drawn.
   const lines = []
   for (const g of groups) {
     const jobs = new Map()
@@ -216,19 +216,19 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
       const job = view === 'there' && !it.empty ? jobOf(it) : null
       // One item with nothing else to say is its own line, with its own Undo.
       if (job && (job.objects.length > 1 || job.status !== 'built' || job.error || job.note || it.o.kind === 'demo_server') && jobHasLine(job)) {
-        const mine = g.items.filter((x) => x.run.id === job.id)
         const open = opened[job.id] ?? narrowed
         if (!jobs.has(job.id)) {
-          jobs.set(job.id, { day: g.label, items: mine, rows: [
+          const mine = g.items.filter((x) => x.run.id === job.id)
+          jobs.set(job.id, { day: g.label, items: mine, draw: [() =>
             <JobRow key={`job-${job.id}`} run={job} ro={ro} tenant={tenant} demo={demo} kind={jobWord(job)} time={time(it)} onChanged={() => window.dispatchEvent(new Event('bx:undo-finished'))}
               more={<button type="button" className="calm-more" aria-expanded={open} aria-label={`${mine.length === 1 ? '1 item' : `${mine.length} items`} in ${job.title}`} onClick={() => setOpened((x) => ({ ...x, [job.id]: !open }))}>{mine.length === 1 ? '1 item' : `${mine.length} items`}</button>} />,
           ] })
           lines.push(jobs.get(job.id))
         }
-        if (open || held[it.key]) jobs.get(job.id).rows.push(thereRow(it, true))
+        if (open || held[it.key]) jobs.get(job.id).draw.push(() => thereRow(it, true))
         continue
       }
-      lines.push({ day: g.label, items: [it], rows: [it.status === 'gone' && view === 'gone' && !held[it.key] ? goneRow(it) : thereRow(it)] })
+      lines.push({ day: g.label, items: [it], draw: [() => it.status === 'gone' && view === 'gone' && !held[it.key] ? goneRow(it) : thereRow(it)] })
     }
   }
   // An item just brought back opens the page it is on.
@@ -243,7 +243,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
     if ((i < page.from - 1 || i >= page.to) && !l.items.some((it) => held[it.key])) return
     if (sort !== 'name' && l.day !== day) rows.push(<tr key={`day-${l.day}`} className="calm-group" data-made-group={l.day}><th scope="colgroup" colSpan={4}>{l.day === 'No date' ? 'Time not recorded' : dayWord(l.day)}<span>{lines.filter((x) => x.day === l.day).length}</span></th></tr>)
     day = l.day
-    rows.push(...l.rows)
+    rows.push(...l.draw.map((row) => row()))
   })
   const flip = (to, back) => setSort(sort === to ? back : to)
   const word = view === 'gone' ? 'deleted' : 'made'

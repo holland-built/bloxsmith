@@ -1,6 +1,7 @@
 import { pickOption } from './pick-option';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { allPages } from './pager';
 import { installBaselineWorld } from './page-fixtures';
 
 // The overnight update writes an entry every night, and most of them say only
@@ -90,12 +91,12 @@ test('older checks join the same line, and a filter by their version finds them'
   await expect(rows(page)).toHaveCount(5);
 });
 
-// The table draws 50 rows. Opening the line must not push other entries out.
+// The table draws 12 rows. Opening the line must not lose other entries.
 test('opening a long line keeps the other entries on the page', async ({ page }) => {
   const many = Array.from({ length: 60 }, (_, i) => night(i + 1, 'no-update', 'v3.80.0'));
   await open(page, [night(0, 'failed', 'v3.79.0', 'v3.80.0'), ...many]);
   await line(page, 60).click();
-  await expect(rows(page)).toHaveCount(62);
+  expect(await allPages(card(page), rows(page))).toHaveLength(62);
   await expect(rows(page).last()).toContainText('failed');
 });
 

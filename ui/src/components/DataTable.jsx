@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useFontsLoaded } from '../lib/fonts.js'
 import { useThemeColors } from '../lib/theme.jsx'
-import { Card, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, usePanelFit, utilStatus } from './ui.jsx'
+import { Card, Empty, FeedUnavailable, FIELD_CLS, Skeleton, usePanelFit, utilStatus } from './ui.jsx'
 import { compareCells } from '../lib/sortCompare.js'
 import { sortWords } from '../lib/sortWords.js'
 import { statusTone } from '../lib/statusWord.js'
@@ -9,6 +9,7 @@ import { feedCountLabel, feedCountTitle } from '../lib/feedCount.js'
 import Select from './ax/Select.jsx'
 import { Pager } from './ListParts.jsx'
 import { pageOf } from '../lib/evidenceRows.js'
+import { useKeptPage } from '../lib/listPlace.js'
 
 // ---------- extracted shared helpers ----------
 
@@ -109,7 +110,7 @@ function widthsEqual(a, b) {
 // wider than its content needs, while a render column legitimately absorbs
 // leftover width. tests/table-measures-what-it-paints.spec.ts is the consumer.
 // One attribute per COLUMN, on the header — not per cell, which would repeat it
-// up to rowCap times.
+// for every row on the page.
 //
 // THE ORDER IS THE RENDER PATH'S ORDER and has to stay that way. Infra's
 // host-inventory status column declares `badge: true` AND `render`
@@ -210,37 +211,25 @@ function pickGrowCols(cols) {
 // ---------- DataTable ----------
 
 /**
- * Shared inner-table primitive. Owns thead/tbody + scroll wrapper + auto-hide +
- * cap/clip + footer + optional sort. The <Card> shell stays in the caller.
+ * Shared inner-table primitive. Owns thead/tbody + auto-hide + pages + optional
+ * sort. The <Card> shell stays in the caller.
+ * `what` is the word for the rows ("leases"); it names the pages, so two tables on
+ * one page need two words. `of` says how many there are when "160 leases" would
+ * not be true, `always` keeps the count on a table of one page, and `narrowed` is
+ * the caller's filter: another one starts at the first page, as a new sort does.
  */
 export function DataTable({
   rows,
   columns,
-  limit,
-  viewAllHref,
-  maxHeight = 320,
-  // Floor for the scroll box, for a panel that reserves its space before the
-  // rows exist. Opt-in and undefined by default, so every existing caller keeps
-  // a box that is exactly as tall as its content.
-  //
-  // A cap alone cannot hold a layout still. maxHeight pins the height only for
-  // an estate with enough rows to overflow it; a shorter one renders shorter,
-  // so a skeleton sized to the cap is then TALLER than the table that replaces
-  // it and the panel collapses instead of growing. Same shift, other direction.
-  // Passing both makes the box one height in every state that has a table in
-  // it, which is the property a reserved space actually needs.
-  minHeight,
-  rowCap = 150,
-  // Previous and Next in place of a cap, for a table that is its page's list:
-  // { what, of, always } for Pager, and `key`, which starts at the first page
-  // again when it changes (the caller's filter). A new sort does that too.
-  pages,
+  what,
+  of,
+  always,
+  narrowed = '',
   sort,
   onSort,
   rowKey,
   onRowClick,
   rowStyle,
-  stickyHeader = true,
   emptyText = 'No rows to show',
 }) {
   const theme = useThemeColors()
@@ -259,6 +248,7 @@ export function DataTable({
   const canvasCtxRef = useRef(null)
   const prevWidthsRef = useRef(null)
   const measureRef = useRef(null)
+  const neededRef = useRef({ key: '', px: 0 })
   const [colWidths, setColWidths] = useState(null)
 
   // 1. SORT FIRST (uncontrolled only; controlled caller already sorted `rows`).
@@ -279,12 +269,10 @@ export function DataTable({
     }
   }
 
-  // 2. VISIBLE slice.
-  const turned = pages && [pages.key, activeSort?.key, activeSort?.dir].join('|')
-  const [asked, setAsked] = useState({ of: turned, page: 0 })
-  if (asked.of !== turned) setAsked({ of: turned, page: 0 })
-  const page = pages && pageOf(sorted, asked.page)
-  const visible = pages ? page.rows : limit != null ? sorted.slice(0, limit) : sorted.slice(0, rowCap)
+  // 2. The page on screen.
+  const [asked, setPage] = useKeptPage(what, [narrowed, activeSort?.key, activeSort?.dir].join('|'))
+  const page = pageOf(sorted, asked)
+  const visible = page.rows
 
   // 3 + 4. Auto-hide over full sorted rows.
   const cols = visibleColumns(columns, sorted)
@@ -418,9 +406,9 @@ export function DataTable({
       const rows = []
       const cells = []
       // Identical markup in identical context has identical intrinsic width, so
-      // a column of 150 status pills drawn from four distinct values costs four
-      // clones rather than 150. This is what keeps the worst case (rowCap rows
-      // x several render columns) off the layout path; Codex raised the cost as
+      // a column of status pills drawn from four distinct values costs four
+      // clones rather than 150. This is what keeps the worst case (a page of
+      // rows x several render columns) off the layout path; Codex raised the cost as
       // finding 2 on the diff and the fixtures are too small to have shown it.
       // The row's own button (see the first cell, below) is left out of both
       // the key and the clone. It is laid over the cell and takes no room, and
@@ -554,7 +542,13 @@ export function DataTable({
     // span. This number is deliberately independent of `available` — it is the
     // sum of the columns' natural widths — which is what makes the loop
     // impossible: a wider panel never asks for more room than a narrow one.
-    if (fit) fit.report(fixedTotal + totalNatural)
+    // The widest page so far, so turning the page does not resize the panel.
+    if (fit) {
+      const key = cols.map((c) => c.key).join()
+      const last = neededRef.current.key === key ? neededRef.current.px : 0
+      neededRef.current = { key, px: Math.max(last, fixedTotal + totalNatural) }
+      fit.report(neededRef.current.px)
+    }
 
     const floorFor = (c) => {
       const font = c.mono ? monoFont : sansFont
@@ -724,49 +718,10 @@ export function DataTable({
     }
   }, [])
 
-  // A box whose rows overflow it is a tab stop, so the rows can be scrolled
-  // from the keyboard. A table with no sortable heading and no clickable row
-  // has nothing inside it to focus, and in a browser that does not make
-  // scrollers focusable by itself (Safari) its lower rows could be read with a
-  // mouse and with nothing else. A table that fits is left alone: a stop that
-  // scrolls nothing is one more Tab press on every page.
-  //
-  // Its own observer, on the box AND the table inside it, and deliberately not
-  // the one above. Whether the rows overflow changes without any render here:
-  // the spacing switch changes row height through a CSS variable, and a panel
-  // dragged narrower wraps its text. Both resize the table, so both arrive
-  // here. All it writes is three attributes with no geometry, so unlike a
-  // measurement it cannot feed back into what it observes.
-  //
-  // Keyed on whether there are rows: with none, the early return below renders
-  // no box at all, and the box that comes back later is a new element.
-  const hasRows = rows.length > 0
-  useEffect(() => {
-    const wrapper = wrapperRef.current
-    if (!wrapper || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(() => {
-      // Sideways counts too: a short table wider than a phone has to take focus
-      // for the arrow keys to reach its other columns.
-      if (wrapper.scrollHeight > wrapper.clientHeight + 1 || wrapper.scrollWidth > wrapper.clientWidth + 1) {
-        wrapper.tabIndex = 0
-        wrapper.setAttribute('role', 'group')
-        wrapper.setAttribute('aria-label', 'Scrollable table')
-      } else {
-        wrapper.removeAttribute('tabindex')
-        wrapper.removeAttribute('role')
-        wrapper.removeAttribute('aria-label')
-      }
-    })
-    ro.observe(wrapper)
-    if (wrapper.firstElementChild) ro.observe(wrapper.firstElementChild)
-    return () => ro.disconnect()
-  }, [hasRows])
-
   if (rows.length === 0) {
     return <div className="min-h-[100px] flex items-center justify-center text-muted text-copy">{emptyText}</div>
   }
 
-  const headBg = stickyHeader ? 'sticky top-0 z-10 bg-card' : ''
   // Before the first measurement lands, fall back to table-auto so we never
   // render with the old equal-split table-fixed bug; once colWidths exists,
   // table-fixed + explicit px widths make overflow arithmetically impossible.
@@ -834,7 +789,7 @@ export function DataTable({
             // py-[var(--sp-cell-y)] is density-driven; px-2.5 is NOT, and must
             // never become so — CELL_PAD above hard-codes it for the canvas
             // measurer, so a density that moved it would desync the two.
-            const base = `${headBg} text-note font-medium text-dim tracking-wide py-[var(--sp-cell-y)] px-2.5 border-b border-line-2 overflow-hidden text-ellipsis ${alignRight ? 'text-right' : 'text-left'}${lowPri}`
+            const base = `bg-card text-note font-medium text-dim tracking-wide py-[var(--sp-cell-y)] px-2.5 border-b border-line-2 overflow-hidden text-ellipsis ${alignRight ? 'text-right' : 'text-left'}${lowPri}`
             const ariaSort = !c.sortable ? undefined
               : activeSort?.key !== c.key ? 'none'
               : activeSort.dir === 'asc' ? 'ascending' : 'descending'
@@ -974,27 +929,6 @@ export function DataTable({
     </table>
   )
 
-  // 8. Footer.
-  let footer = null
-  if (pages) {
-    footer = <Pager {...pages} page={page} onPage={(to) => setAsked({ of: turned, page: to })} />
-  } else if (limit != null && viewAllHref && rows.length > limit) {
-    footer = (
-      <a
-        href={viewAllHref}
-        className="block text-center text-link text-note font-medium py-2 px-2.5 hover:bg-fill-row-hover rounded-control transition-colors"
-      >
-        View all {rows.length}
-      </a>
-    )
-  } else if (limit == null && rows.length > rowCap) {
-    footer = (
-      <div className="text-center text-dim text-note py-2">
-        showing {rowCap} of {rows.length.toLocaleString()} — filter to narrow
-      </div>
-    )
-  }
-
   // Explicit px widths (table-fixed) that sum to <= the wrapper's clientWidth
   // make overflow arithmetically impossible, so the wrapper never x-scrolls
   // (the user's #1 complaint). A phone takes no widths at all: each row is a
@@ -1020,19 +954,17 @@ export function DataTable({
       <span ref={noteProbeRef} className="text-note font-medium" style={{ position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', pointerEvents: 'none' }} />
       <span ref={widthProbeRef} style={{ position: 'absolute', visibility: 'hidden', pointerEvents: 'none' }} />
       {sortPicker}
-      {/* A phone has no inner scroll box: the stacked rows grow the page,
-          which already scrolls, so there is no scroll inside a scroll. */}
-      <div ref={wrapperRef} className={`overflow-x-hidden overflow-y-auto outline-none ${FOCUS_RING}`} style={{ maxHeight: phone ? undefined : maxHeight, minHeight }}>
+      <div ref={wrapperRef} className="overflow-x-hidden">
         {table}
       </div>
-      {footer}
+      <Pager page={page} onPage={setPage} what={what} of={of ?? `${rows.length.toLocaleString('en-US')} ${what}`} always={always} />
     </div>
   )
 }
 
 // ---------- FeedCard (thin Card + gates + DataTable) ----------
 
-export function FeedCard({ span, panelId, title, note, feed, columns, limit, viewAllHref, count }) {
+export function FeedCard({ span, panelId, title, note, feed, columns, count, what }) {
   const rows = feed.data?.rows ?? []
   const bad = feed.error || feed.data?.status === 'error'
   // "500" and "500 of 532" are different claims. feedCountLabel only makes the
@@ -1052,7 +984,7 @@ export function FeedCard({ span, panelId, title, note, feed, columns, limit, vie
       ) : rows.length === 0 ? (
         <Empty />
       ) : (
-        <DataTable rows={rows} columns={columns} limit={limit} viewAllHref={viewAllHref} />
+        <DataTable rows={rows} columns={columns} what={what} />
       )}
     </Card>
   )

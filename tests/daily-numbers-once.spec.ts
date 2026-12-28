@@ -25,7 +25,7 @@ test('the zones count shows once, in its tile, not again over or under the table
   await expect(tile.getByText('12', { exact: true })).toBeVisible();
 
   const zones = page.locator('[data-panel-id="daily-dns-zone-issues"]');
-  await expect(zones.locator('tbody tr')).toHaveCount(10);
+  await expect(zones.locator('tbody tr')).toHaveCount(12);
   await expect(zones.getByText(/\b12\b/)).toHaveCount(0);
   await expect(zones.getByText(/View all/)).toHaveCount(0);
   await expect(zones.getByRole('link', { name: 'Open DNS' })).toHaveAttribute('href', '#dns?issues=1');
