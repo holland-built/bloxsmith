@@ -1,124 +1,212 @@
 package server
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"maps"
 	"net/http"
+	"time"
 
 	"bloxsmith/internal/dashboard"
+	"bloxsmith/internal/store"
+	"bloxsmith/internal/vault"
 )
 
-// When Bloxsmith first noticed a problem Infoblox gives no start time for: a
-// failing device sync, a service that is not running, a high setup problem, a
-// server over its CPU or memory limit, a server that is offline without a time.
-// It is what /api/incidents already does for its own findings
-// (store.StampFirstSeen), so the screens say "first seen", never "since".
+// When Bloxsmith first noticed a problem Infoblox gives no start time for: the
+// problems on Incidents, a failing device sync, a service that is not running,
+// a setup problem, a server over its CPU or memory limit, a server that is
+// offline without a time. The screens say "first seen", never "since".
 //
-// Each feed has records of its own per account, and only a read that succeeded
-// reaches them. A read is shared between callers, so the rows are copied.
+// store.FirstSeen keeps the records and holds the rule for when one starts and
+// ends. Here each read is turned into what it says about its items.
 
-// firstSeen gives the time each id in one feed was first seen. An id is left
-// out when the history could not be read.
-func (d *Deps) firstSeen(r *http.Request, feed string, ids []string) map[string]float64 {
-	out := map[string]float64{}
-	if d.Store == nil {
-		return out
+// itemState is what a read says about one item's problem.
+type itemState int
+
+const (
+	itemFine   itemState = iota
+	itemOpen             // it has the problem
+	itemUnsure           // the read cannot tell
+)
+
+// portalAccount is the id of the Infoblox Portal account this request reads, or
+// "" when it cannot be told; then nothing is recorded and no age is shown. It
+// is never the key or anything made from it, so a new key keeps the records.
+func (d *Deps) portalAccount(r *http.Request) string {
+	id, unknown := d.requestIdentity(r)
+	svc := d.dash(r)
+	if unknown != "" || svc == nil || svc.Rest == nil {
+		return ""
 	}
-	signals := make([]map[string]any, len(ids))
-	for i, id := range ids {
-		signals[i] = map[string]any{"category": feed, "entity_id": id}
+	if account := vault.SwitchedAccount(id); account != "" {
+		return account
 	}
-	for _, s := range d.Store.StampFirstSeenIn(feed+"|"+d.dash(r).Rest.TenantTag(), signals) {
-		if t, ok := s["detected_at"].(float64); ok {
-			out[str(s, "entity_id")] = t
+	// The key's own account. Asked once per key and kept in memory only.
+	v, _ := svc.Cache.DoTTL("portal-account|"+svc.Rest.TenantTag(), 24*time.Hour, func() (any, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		body, st, err := svc.Rest.WithRouter(nil).WithTrace(nil).GetExCtx(ctx, "/v2/current_user", nil)
+		account := anyStr(getMap(getMap(body)["result"])["account_id"])
+		if err != nil || st != 200 || account == "" {
+			return "", errors.New("the key's Portal account is not known")
 		}
-	}
-	return out
+		return account, nil
+	})
+	account, _ := v.(string)
+	return account
 }
 
-// stampRows copies rows and puts first_seen on each one that id gives an id for.
-func (d *Deps) stampRows(r *http.Request, feed string, rows []map[string]any, id func(map[string]any) string) []map[string]any {
-	ids := []string{}
-	for _, row := range rows {
-		if v := id(row); v != "" {
-			ids = append(ids, v)
-		}
+func (d *Deps) firstSeen(r *http.Request, feeds ...store.SeenFeed) map[string]map[string]float64 {
+	if d.Store == nil {
+		return nil
 	}
-	seen := d.firstSeen(r, feed, ids)
+	return d.Store.FirstSeen(d.portalAccount(r), feeds...)
+}
+
+// add files one item under what the read says about it. One without an id
+// cannot be told from another, so it has no record.
+func add(f *store.SeenFeed, id string, state itemState) {
+	switch {
+	case id == "":
+	case state == itemOpen:
+		f.Open = append(f.Open, id)
+	case state == itemUnsure:
+		f.Unsure = append(f.Unsure, id)
+	}
+}
+
+// withFirstSeen copies rows, which other callers may share, and puts first_seen
+// on each one whose problem has a record.
+func withFirstSeen(rows []map[string]any, seen map[string]float64, of func(map[string]any) (string, itemState)) []map[string]any {
 	out := make([]map[string]any, len(rows))
 	for i, row := range rows {
 		out[i] = maps.Clone(row)
-		if t, ok := seen[id(row)]; ok {
+		id, state := of(row)
+		if t, ok := seen[id]; ok && state == itemOpen {
 			out[i]["first_seen"] = t
 		}
 	}
 	return out
 }
 
-// stampList is stampRows over one list of a response whose read succeeded.
-func (d *Deps) stampList(r *http.Request, feed string, res map[string]any, key string, id func(map[string]any) string) map[string]any {
+// stampList puts first_seen on one list of a response.
+func (d *Deps) stampList(r *http.Request, name string, res map[string]any, key string, of func(map[string]any) (string, itemState)) map[string]any {
 	rows, ok := res[key].([]map[string]any)
-	if !ok || res["availability"] == "error" {
+	if !ok {
 		return res
 	}
+	feed := store.SeenFeed{Name: name, Whole: res["availability"] == "ok" && res["truncated"] != true}
+	for _, row := range rows {
+		id, state := of(row)
+		add(&feed, id, state)
+	}
 	out := maps.Clone(res)
-	out[key] = d.stampRows(r, feed, rows, id)
+	out[key] = withFirstSeen(rows, d.firstSeen(r, feed)[name], of)
 	return out
 }
 
-func failingSync(c map[string]any) string {
-	if s := c["state"]; s != "failing" && s != "partial" {
-		return ""
+// syncProblem: a sync that is running now may be a failing one trying again.
+func syncProblem(c map[string]any) (string, itemState) {
+	id := fmt.Sprint(c["id"])
+	if c["id"] == nil {
+		id = ""
 	}
-	return str(c, "type") + "|" + str(c, "name")
+	switch c["state"] {
+	case "failing", "partial":
+		return id, itemOpen
+	case "syncing", "unknown":
+		return id, itemUnsure
+	}
+	return id, itemFine
 }
 
-func highLoad(m map[string]any) string {
+func highLoad(m map[string]any) (string, itemState) {
+	id := str(m, "host") + "|" + str(m, "metric_name")
 	limit := map[string]float64{"host_cpu": dashboard.CPULimit, "host_memory": dashboard.MemoryLimit}[str(m, "metric_name")]
-	if v, ok := m["avg_value"].(float64); !ok || limit == 0 || v < limit {
-		return ""
+	v, ok := m["avg_value"].(float64)
+	switch {
+	case !ok:
+		return id, itemUnsure
+	case limit > 0 && v >= limit:
+		return id, itemOpen
 	}
-	return str(m, "host") + "|" + str(m, "metric_name")
+	return id, itemFine
 }
 
+// serviceProblem: a service with no status is not known to have stopped.
+func serviceProblem(s map[string]any) (string, itemState) {
+	if str(s, "state") == "" {
+		return str(s, "id"), itemUnsure
+	}
+	return str(s, "id"), itemOpen
+}
+
+// stampHealth puts first_seen on the services that are not running. The groups
+// come from one read, so they are one feed.
 func (d *Deps) stampHealth(r *http.Request, buckets []map[string]any) []map[string]any {
+	feed := store.SeenFeed{Name: "services", Whole: true}
+	for _, b := range buckets {
+		feed.Whole = feed.Whole && b["availability"] == "ok"
+		rows, _ := b["not_running"].([]map[string]any)
+		for _, s := range rows {
+			id, state := serviceProblem(s)
+			add(&feed, id, state)
+		}
+	}
+	seen := d.firstSeen(r, feed)["services"]
 	out := make([]map[string]any, len(buckets))
 	for i, b := range buckets {
-		out[i] = d.stampList(r, "services-"+str(b, "name"), b, "not_running", func(s map[string]any) string {
-			return str(s, "name") + "|" + str(s, "host")
-		})
+		out[i] = maps.Clone(b)
+		if rows, ok := b["not_running"].([]map[string]any); ok {
+			out[i]["not_running"] = withFirstSeen(rows, seen, serviceProblem)
+		}
 	}
 	return out
 }
 
-// stampSetup adds first_seen, by check id. A check that could not tell says
-// nothing about its problem, so its record is left as it was.
+// stampSetup adds first_seen, by check id.
 func (d *Deps) stampSetup(r *http.Request, res map[string]any) map[string]any {
-	seen := map[string]float64{}
-	for id, status := range dashboard.SetupCheckStates(res) {
-		switch status {
-		case "problem":
-			maps.Copy(seen, d.firstSeen(r, "setup-"+id, []string{id}))
-		case "passed":
-			d.firstSeen(r, "setup-"+id, nil)
-		}
+	states := dashboard.SetupCheckStates(res)
+	feed := store.SeenFeed{Name: "setup", Whole: len(states) > 0}
+	for id, status := range states {
+		add(&feed, id, map[string]itemState{"problem": itemOpen, "unknown": itemUnsure}[status])
 	}
 	out := maps.Clone(res)
-	out["first_seen"] = seen
+	out["first_seen"] = d.firstSeen(r, feed)["setup"]
 	return out
 }
 
-// offlineServers gives the first time each server in /api/data was seen offline
-// or in error, by its id.
-func (d *Deps) offlineServers(r *http.Request, data map[string]any) map[string]float64 {
-	if meta := getMap(data["_meta"]); meta["hosts"] != "ok" && meta["hosts"] != "empty" {
-		return map[string]float64{}
+// stampSignals builds the problems Incidents lists from /api/data, each with the
+// time it was first seen as its detected_at, or first_seen_unknown when there is
+// no record of it. The second value is the same for the servers that are offline
+// or in error, by id.
+func (d *Deps) stampSignals(r *http.Request, data map[string]any) ([]map[string]any, map[string]float64) {
+	signals := dashboard.BuildSignals(data)
+	feeds := map[string]*store.SeenFeed{}
+	for name, whole := range dashboard.SignalsWhole(data) {
+		feeds[name] = &store.SeenFeed{Name: name, Whole: whole}
 	}
-	ids := []string{}
+	for _, s := range signals {
+		add(feeds[getCat(s)], str(s, "entity_id"), itemOpen)
+	}
 	hosts, _ := data["hosts"].([]map[string]any)
 	for _, h := range hosts {
-		if s := h["status"]; (s == "offline" || s == "error") && str(h, "id") != "" {
-			ids = append(ids, str(h, "id"))
+		add(feeds["servers"], str(h, "id"), map[string]itemState{"offline": itemOpen, "error": itemOpen, "unknown": itemUnsure}[str(h, "status")])
+	}
+	list := make([]store.SeenFeed, 0, len(feeds))
+	for _, f := range feeds {
+		list = append(list, *f)
+	}
+	seen := d.firstSeen(r, list...)
+	for _, s := range signals {
+		if t, ok := seen[getCat(s)][str(s, "entity_id")]; ok {
+			s["detected_at"] = t
+		} else {
+			// Left at now, it would read as a new problem on every poll.
+			delete(s, "detected_at")
+			s["first_seen_unknown"] = true
 		}
 	}
-	return d.firstSeen(r, "servers", ids)
+	return signals, seen["servers"]
 }

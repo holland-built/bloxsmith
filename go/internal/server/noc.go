@@ -167,7 +167,7 @@ func (d *Deps) incidents(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	data := d.dash(r).FetchDashboardData(nil)
-	signals := d.Store.StampFirstSeen(dashboard.BuildSignals(data))
+	signals, servers := d.stampSignals(r, data)
 	signalsMeta, signalsDegraded := dashboard.SignalsMeta(data)
 	snoozed := d.Store.ActiveSnoozes()
 
@@ -193,7 +193,7 @@ func (d *Deps) incidents(w http.ResponseWriter, r *http.Request) {
 		"incidents": incidents, "snoozes": snoozed, "signals": live,
 		"signals_total": total, "signals_truncated": truncated,
 		"_meta": signalsMeta, "signals_degraded": signalsDegraded,
-		"first_seen": d.offlineServers(r, data),
+		"first_seen": servers,
 	})
 }
 
@@ -218,7 +218,8 @@ func (d *Deps) incidentsCategory(w http.ResponseWriter, r *http.Request) {
 	}()
 	data := d.dash(r).FetchDashboardData(nil)
 	matches := []map[string]any{}
-	for _, s := range d.Store.StampFirstSeen(dashboard.BuildSignals(data)) {
+	signals, _ := d.stampSignals(r, data)
+	for _, s := range signals {
 		if getCat(s) == category {
 			matches = append(matches, s)
 		}

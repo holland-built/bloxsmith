@@ -186,6 +186,7 @@ func notRunningRow(m map[string]any) map[string]any {
 		}
 	}
 	row := map[string]any{
+		"id":    getStr(m["id"]),
 		"name":  getStr(m["name"]),
 		"state": getStr(m["composite_status"]),
 		"host":  strings.Join(names, ", "),
@@ -426,11 +427,12 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 		}
 		// Upstream answers newest first, so the last row read is the oldest
 		// event these counts cover.
-		if t := getStr(e["event_time"]); t != "" {
+		t := getStr(e["event_time"])
+		if t != "" {
 			countedSince = t
-			if sev == "critical" || sev == "high" {
-				severeSince = t
-			}
+		}
+		if sev == "critical" || sev == "high" {
+			severeSince = t // "" when the oldest has no time: then it is not known
 		}
 		events = append(events, map[string]any{
 			"event_time":       getStr(e["event_time"]),

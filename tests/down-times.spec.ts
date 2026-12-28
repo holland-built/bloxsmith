@@ -54,6 +54,15 @@ test('Servers: the longest offline first, each with its start, and one without a
   await expect(names(page)).toHaveText(['store-117', 'dc2-dhcp-01', 'branch-dns-04', 'lab-ns1', 'hq-ns2', 'dc1-ns1', 'hq-ns1']);
 });
 
+test('Servers: the times move on with the page left open', async ({ page }) => {
+  await world(page, HOSTS);
+  await page.goto('/#infra');
+  await expect(gone(page, 'store-117')).toContainText('42 min');
+  // The next draw is the header clock's, within 15 seconds; the page reads again after 30.
+  await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 5 * 60 * 1000));
+  await expect(gone(page, 'store-117')).toContainText('47 min', { timeout: 20_000 });
+});
+
 test('Servers: no column when every server is fine', async ({ page }) => {
   await world(page, HOSTS.filter((h) => h.status === 'online'));
   await page.goto('/#infra');
@@ -77,7 +86,7 @@ async function overview(page: Page) {
   await installBaselineWorld(page);
   const base = dataPayload();
   await page.route('**/api/data*', (r) => json(r, { ...structuredClone(base), hosts: HOSTS, _totals: { ...base._totals, hosts: HOSTS.length } }));
-  await page.route('**/api/hub/security*', (r) => json(r, { events: [{ event_time: ago(40 * 60), severity: 'high', qname: 'bad.example' }, { event_time: ago(5 * 60), severity: 'critical', qname: 'bad.example' }], counts: { critical: 1, high: 1 }, counted: 2, blocked: 2, complete: true, truncated: false, availability: 'ok' }));
+  await page.route('**/api/hub/security*', (r) => json(r, { events: [{ event_time: ago(40 * 60), severity: 'high', qname: 'bad.example' }, { event_time: ago(5 * 60), severity: 'critical', qname: 'bad.example' }], counts: { critical: 1, high: 1 }, counted: 2, blocked: 2, severe_since: ago(40 * 60), complete: true, truncated: false, availability: 'ok' }));
   await page.route('**/api/csp/asset-connectors*', (r) => json(r, { status: 'ok', connectors: [
     { name: 'azure-prod', state: 'failing', first_seen: FIXED_NOW.getTime() / 1000 - 10 * DAY }, { name: 'dns-lab', state: 'failing', first_seen: FIXED_NOW.getTime() / 1000 - 2 * DAY },
   ] }));
@@ -92,14 +101,14 @@ test('Overview: each line has its duration over where it comes from, in one colu
   await expect(servers.locator('a')).toHaveAttribute('href', '#infra?status=offline');
   await expect(servers.locator('.ov-go')).toHaveText('Open servers');
   await expect(servers.locator('[data-age] b')).toHaveText('96 days');
-  await expect(servers.locator('[data-age] small')).toHaveText(/^longest, since \w{3} \d{1,2}(, \d{4})?$/);
-  await expect(line(page, 'security').locator('[data-age] b')).toHaveText('40 min');
-  await expect(line(page, 'security').locator('[data-age] small')).toHaveText(/^since \d{1,2}:\d\d [AP]M$/);
+  await expect(servers.locator('[data-age] small')).toHaveText(/^longest known, since \w{3} \d{1,2}(, \d{4})?$/);
+  // Separate events are not one long problem: a time, and no duration.
+  await expect(line(page, 'security').locator('[data-age]')).toHaveText(/^oldest \d{1,2}:\d\d [AP]M$/);
   await expect(line(page, 'device-syncs').locator('[data-age] b')).toHaveText('10 days');
   await expect(line(page, 'device-syncs').locator('[data-age] small')).toHaveText(/^first seen \w{3} \d{1,2}(, \d{4})?$/);
   // One column: every time ends at the same place, bold over smaller.
-  const ends = await page.locator('[data-problem] [data-age]:has(b)').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().right)));
-  expect(ends.length).toBeGreaterThan(2);
+  const ends = await page.locator('[data-problem] [data-age]:has(small)').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().right)));
+  expect(ends.length).toBeGreaterThan(1);
   expect(new Set(ends).size).toBe(1);
   expect(await servers.locator('[data-age] b').evaluate((b) => [Number(getComputedStyle(b).fontWeight), b.getBoundingClientRect().bottom <= b.nextElementSibling!.getBoundingClientRect().top + 2])).toEqual([600, true]);
 });
@@ -125,7 +134,8 @@ test('the other pages say it in the same words, and only where there is a time',
     { id: 'hosts-down', severity: 'high', status: 'problem', title: '1 server is offline', why: 'x', items: [{ name: 'branch-dns-04', detail: 'offline', offline_since: ago(96 * DAY) }] }] }));
   await page.route('**/api/hub/health*', (r) => json(r, [{ name: 'DNS', status: 'warn', statusLabel: '0 of 1 up', meta: '1 stopped', availability: 'ok', not_running: [{ name: 'DNS', state: 'stopped', host: 'hq-ns1', ip: '10.40.0.1', first_seen: seen }] }]));
   await page.route('**/api/item/network?*', (r) => json(r, { availability: 'ok', rows: [{ id: 'ipam/subnet/x', address: '10.20.1.0', cidr: 24, name: 'Branch Wi-Fi', utilization: { utilization: 79, total: 254, used: 201, free: 53 } }] }));
-  await page.route('**/api/incidents*', (r) => json(r, { signals: [{ category: 'subnet-utilization', severity: 'medium', entity_type: 'subnet', entity_id: 'ipam/subnet/x', entity_name: 'Branch Wi-Fi', message: 'Branch Wi-Fi at 79% utilization', detected_at: seen }], signals_total: 1, categories: [], _meta: {} }));
+  let asked = 0;
+  await page.route('**/api/incidents*', (r) => { asked++; return json(r, { signals: [{ category: 'subnet-utilization', severity: 'medium', entity_type: 'subnet', entity_id: 'ipam/subnet/x', entity_name: 'Branch Wi-Fi', message: 'Branch Wi-Fi at 79% utilization', detected_at: seen }], signals_total: 1, categories: [], _meta: {} }); });
 
   await page.goto('/#assets?tab=connections');
   await expect(page.locator('main')).toContainText(/Failing for 10 days, first seen Dec 22, 2025/, { timeout: 20_000 });
@@ -135,8 +145,11 @@ test('the other pages say it in the same words, and only where there is a time',
   await expect(page.locator('main')).toContainText(/offline · 96 days, since Sep 27, 2025/);
   await page.goto('/#infra?service=DNS&status=down');
   await expect(page.locator('[data-services-down="DNS"]')).toContainText(words);
+  await expect(page.locator('main')).toContainText('DNS');
+  asked = 0;
   await page.goto('/#dossier?kind=network&q=10.20.1.0/24&id=ipam/subnet/x');
-  await expect(page.locator('[data-item-details]')).toContainText(/Over 70% full for\s*10 days, first seen Dec 22, 2025/);
+  await expect(page.locator('[data-item-details]')).toContainText('79% full');
+  expect(asked).toBe(0); // a network's page does not read the whole list of incidents
   await page.goto('/#incidents');
   await expect(page.locator('main')).toContainText('10 days');
 });

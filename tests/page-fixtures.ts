@@ -396,6 +396,7 @@ const HUB_SECURITY = {
   logged: 8,
   total: 20,
   counts: { critical: 1, high: 2, medium: 3, low: 4 },
+  severe_since: agoIso(2 * HOUR),
   events: [
     { device: 'baseline-device-a', event_time: agoIso(2 * HOUR), feed_name: 'baseline-feed', network: 'baseline-net-a', policy_action: 'BLOCK', qname: 'bad.baseline.example', severity: 'HIGH', threat_indicator: 'baseline-indicator-1' },
     { device: 'baseline-device-b', event_time: agoIso(4 * HOUR), feed_name: 'baseline-feed', network: 'baseline-net-b', policy_action: 'LOG', qname: 'watch.baseline.example', severity: 'MEDIUM', threat_indicator: 'baseline-indicator-2' },

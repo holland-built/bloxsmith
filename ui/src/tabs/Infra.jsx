@@ -19,6 +19,7 @@ import { isWaiting } from '../lib/statusBucket.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import ServerList from './ServerList.jsx'
 import { formatWhen, problemTimeLine } from '../lib/dates.js'
+import { useTick } from './overview/useTick.js'
 import { oldest } from '../lib/inboxRows.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
@@ -263,6 +264,7 @@ function servicesDownLine(service, feed) {
 }
 
 function ServicesDown({ service, feed }) {
+  useTick()
   const ref = useRef(null)
   const headingId = useId()
   const view = servicesDownLine(service, feed)
@@ -459,6 +461,7 @@ function renderStatus(v) {
 // The Go side already refuses to fabricate a healthy rollup; this is the half
 // that refuses to draw one.
 function ServiceHealth({ panelId, feed }) {
+  useTick()
   const theme = useThemeColors()
   const rows = Array.isArray(feed.data) ? feed.data : []
   // Every bucket carries its own availability, and the whole feed is dead only

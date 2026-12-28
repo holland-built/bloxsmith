@@ -192,10 +192,10 @@ func (d *Deps) registerCSPRoutes(mux router) {
 		// Overview asks with cached=1 on every refresh, and shares one read a minute.
 		svc := d.dash(r)
 		if r.URL.Query().Get("cached") == "1" {
-			d.json(w, r, 200, d.stampList(r, "syncs", svc.CachedReadFor("/api/csp/asset-connectors", time.Minute, nil, func() map[string]any { return svc.FetchConnectorHealth(r.Context()) }), "connectors", failingSync))
+			d.json(w, r, 200, d.stampList(r, "syncs", svc.CachedReadFor("/api/csp/asset-connectors", time.Minute, nil, func() map[string]any { return svc.FetchConnectorHealth(r.Context()) }), "connectors", syncProblem))
 			return
 		}
-		d.json(w, r, 200, d.stampList(r, "syncs", svc.FetchConnectorHealth(r.Context()), "connectors", failingSync))
+		d.json(w, r, 200, d.stampList(r, "syncs", svc.FetchConnectorHealth(r.Context()), "connectors", syncProblem))
 	})
 
 	// The Visibility Assessment's data.json, as a file to save and upload to

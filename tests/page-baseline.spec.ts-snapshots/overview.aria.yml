@@ -1,11 +1,11 @@
 - main "Overview page":
   - paragraph: 7 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked · Setup check not fully checked
   - region "Needs attention":
-    - link /baseline-host-c is offline \d+\.\d+\.0\.2 Open server/:
+    - link /baseline-host-c is offline \d+\.\d+\.0\.2 Not known Infoblox gave no time Open server/:
       - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
       - strong: baseline-host-c is offline
       - text: ""
-    - link "3 critical or high security events bad.baseline.example 2 hours since at least 10:00 AM Open events":
+    - link "3 critical or high security events bad.baseline.example oldest 10:00 AM Open events":
       - /url: "#security?severity=high"
       - strong: 3 critical or high security events
       - text: ""
@@ -21,9 +21,9 @@
       - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
       - strong: other.example
       - text: ""
-    - link "1 device sync failing, 1 partly working baseline-aws, baseline-azure Open connections":
+    - 'link "2 device syncs: 1 failing, 1 partly working baseline-aws, baseline-azure Open connections"':
       - /url: "#assets?tab=connections"
-      - strong: 1 device sync failing, 1 partly working
+      - strong: "2 device syncs: 1 failing, 1 partly working"
       - text: ""
     - 'link "DHCP services: 1 of 2 up 1 stopped · 1/2 up Open servers"':
       - /url: "#infra?service=DHCP&status=down"

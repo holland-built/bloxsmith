@@ -1,8 +1,10 @@
 package dashboard
 
 import (
+	"context"
 	"reflect"
 	"testing"
+	"time"
 )
 
 // This file locks the "never fabricate a measurement" contract across the five
@@ -274,31 +276,39 @@ func TestBuildSignalsSkipsUnknownUtil(t *testing.T) {
 	}
 }
 
-// How long a server has been offline is Infoblox's disconnected_at, and only
-// for a server that is offline: a server that came back keeps the old time.
-func TestNormHosts_OfflineSince(t *testing.T) {
-	configs := func(message string) []any {
-		return []any{map[string]any{"status": map[string]any{"message": "Running"}}, map[string]any{"status": map[string]any{"message": message}}}
-	}
+// One rule for every page: a server that shows it is disconnected now is
+// offline, and only then does Infoblox's disconnected_at say since when.
+func TestHostState(t *testing.T) {
 	const at = "2026-09-23T18:14:05.123Z"
+	const since = "2026-09-23T18:14:05Z"
+	ahead := func(d time.Duration) string { return time.Now().UTC().Add(d).Format(time.RFC3339) }
+	soon := ahead(2 * time.Minute)
 	for _, tc := range []struct {
-		name, status, message, at string
-		wantStatus, want          string
+		name, status, message, monitor, at string
+		wantStatus, want                   string
 	}{
-		{"lost its connection", "error", "Disconnected", at, "offline", "2026-09-23T18:14:05Z"},
-		{"offline with a time", "offline", "", at, "offline", "2026-09-23T18:14:05Z"},
-		{"online with an old time", "online", "Running", at, "online", ""},
-		{"online, one old message", "online", "Disconnected", at, "online", ""},
-		{"offline without a time", "offline", "", "", "offline", ""},
-		{"degraded and still connected", "degraded", "Running", at, "degraded", ""},
-		{"degraded and disconnected", "degraded", "Disconnected", at, "degraded", "2026-09-23T18:14:05Z"},
-		{"in error but connected", "error", "Service failed", at, "error", ""},
-		{"waiting to be set up", "pending", "Disconnected", at, "pending", ""},
-		{"a date that is not one", "error", "Disconnected", "last week", "offline", ""},
-		{"the zero date", "error", "Disconnected", "0001-01-01T00:00:00Z", "offline", ""},
+		{"lost its connection", "error", "Disconnected", "", at, "offline", since},
+		{"the monitor says offline", "error", "Running", "Offline", at, "offline", since},
+		{"degraded and disconnected", "degraded", "Disconnected", "", at, "offline", since},
+		{"no status, disconnected", "", "Disconnected", "", at, "offline", since},
+		{"offline with nothing to show it", "offline", "", "", at, "offline", ""},
+		{"inactive with an old time", "inactive", "Running", "", at, "offline", ""},
+		{"inactive and disconnected", "inactive", "Disconnected", "", at, "offline", since},
+		{"online with an old time", "online", "Running", "", at, "online", ""},
+		{"online, one old message", "online", "Disconnected", "", at, "online", ""},
+		{"degraded and still connected", "degraded", "Running", "online", at, "degraded", ""},
+		{"in error but connected", "error", "Service failed", "", at, "error", ""},
+		{"waiting to be set up", "pending", "Disconnected", "", at, "pending", ""},
+		{"no date", "error", "Disconnected", "", "", "offline", ""},
+		{"a date that is not one", "error", "Disconnected", "", "last week", "offline", ""},
+		{"the zero date", "error", "Disconnected", "", "0001-01-01T00:00:00Z", "offline", ""},
+		{"a date to come", "error", "Disconnected", "", ahead(time.Hour), "offline", ""},
+		{"two clocks a little apart", "error", "Disconnected", "", soon, "offline", soon},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			row := normHosts([]any{map[string]any{"composite_status": tc.status, "configs": configs(tc.message), "disconnected_at": tc.at}})[0]
+			row := normHosts([]any{map[string]any{"composite_status": tc.status, "disconnected_at": tc.at,
+				"connectivity_monitor": map[string]any{"status": tc.monitor},
+				"configs":              []any{map[string]any{"status": map[string]any{"message": "Running"}}, map[string]any{"status": map[string]any{"message": tc.message}}}}})[0]
 			if row["status"] != tc.wantStatus || getStr(row["offline_since"]) != tc.want {
 				t.Fatalf("status %v, offline_since %v; want %s, %q", row["status"], row["offline_since"], tc.wantStatus, tc.want)
 			}
@@ -306,5 +316,48 @@ func TestNormHosts_OfflineSince(t *testing.T) {
 				t.Fatal("a server with no true time must not carry the key")
 			}
 		})
+	}
+}
+
+// Servers and Overview (normHosts), Setup check and the health report name the
+// same servers offline.
+func TestOfflineIsTheSameEverywhere(t *testing.T) {
+	host := func(name, status, message string) map[string]any {
+		h := bpHost(name, status, nil)
+		h["id"] = "infra/host/" + name
+		h["configs"] = []any{map[string]any{"status": map[string]any{"message": message}}}
+		return h
+	}
+	hosts := []map[string]any{
+		host("a", "error", "Disconnected"), host("b", "degraded", "Disconnected"), host("c", "inactive", "Running"),
+		host("d", "degraded", "Running"), host("e", "error", "Failed"), host("f", "online", "Running"),
+	}
+	offline := func(rows []map[string]any) (names string) {
+		for _, r := range rows {
+			if r["status"] == "offline" {
+				names += getStr(r["name"])
+			}
+		}
+		return names
+	}
+	raw := make([]any, len(hosts))
+	for i, h := range hosts {
+		raw[i] = h
+	}
+	if got := offline(normHosts(raw)); got != "abc" {
+		t.Errorf("Servers and Overview: %q, want abc", got)
+	}
+	s := bpService(t, hosts, "6", nil, 200)
+	setup := ""
+	for _, it := range findCheck(t, s.BestPractices(context.Background()), "hosts-down")["items"].([]any) {
+		if m := it.(map[string]any); m["detail"] == "offline" {
+			setup += m["name"].(string)
+		}
+	}
+	if setup != "abc" {
+		t.Errorf("Setup check: %q, want abc", setup)
+	}
+	if got := offline(s.HealthReport(context.Background()).Members.Data.([]map[string]any)); got != "abc" {
+		t.Errorf("Health report: %q, want abc", got)
 	}
 }

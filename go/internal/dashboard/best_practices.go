@@ -211,10 +211,8 @@ func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 	var items []map[string]any
 	for _, r := range hosts {
 		h := asMap(r)
-		st := strings.ToLower(getStr(h["composite_status"]))
-		if st == "offline" || st == "error" {
+		if state, since := HostState(h); state == "offline" || state == "error" {
 			// The id lets Overview tell whether its own list already names this host.
-			state, since := HostState(h)
 			item := map[string]any{"name": getStr(h["display_name"]), "detail": state, "id": idOf(h["id"])}
 			if since != "" {
 				item["offline_since"] = since

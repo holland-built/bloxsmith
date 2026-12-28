@@ -20,7 +20,8 @@ import { useAccountFeed } from '../lib/useKept.js'
 import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
 import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
 import { useNewSince } from './daily/useNewSince.js'
-import { formatWhen, unixSeconds } from '../lib/dates.js'
+import { formatWhen, pastSeconds } from '../lib/dates.js'
+import { useTick } from './overview/useTick.js'
 import { offlineTime } from '../lib/serverRows.js'
 import UpdatedPill from './UpdatedPill.jsx'
 // Panels without a box (.ov-flat).
@@ -55,6 +56,7 @@ function feedStatus(api, name) {
 // The two feeds come from Overview, which this review sits inside, so they are
 // read once and a refresh that fails there marks the rows here as old.
 export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed, list }) {
+  useTick() // how long things have lasted moves on
   // Nothing from the account before is shown, counted, copied or kept.
   const data = useAccountFeed(dataFeed)
   const sec = useAccountFeed(secFeed)
@@ -473,7 +475,7 @@ function attentionRows(hosts) {
   return hosts
     // Not online by the shared rule, the same set the Open hosts link shows.
     .filter((h) => statusBucket(h.status) !== 'active')
-    .map((h, i) => ({ h, i, r: rank[statusBucket(h.status)] ?? 2, at: unixSeconds(h.offline_since) ?? 1e12 }))
+    .map((h, i) => ({ h, i, r: rank[statusBucket(h.status)] ?? 2, at: pastSeconds(h.offline_since) ?? 1e12 }))
     // Of those not online, the longest offline first.
     .sort((a, b) => a.r - b.r || a.at - b.at || a.i - b.i)
     .map(({ h }) => h)

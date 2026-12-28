@@ -45,7 +45,7 @@ function Problem({ row, now }) {
   const [open, setOpen] = useState(false)
   const time = problemTime(row, now)
   // Nothing when the data has no time: a dash would read as a value.
-  const age = <span data-age="">{time && <><b>{time.long}</b><small>{time.small}</small></>}</span>
+  const age = <span data-age="">{time && <>{time.long && <b>{time.long}</b>}<small>{time.small}</small></>}</span>
   if (row.zones) return <Group row={row} age={age} />
   const label = <>
     {row.sev === 'note' ? <span className="text-muted" aria-label="Note">ⓘ</span> : <Sign critical={row.sev === 'crit'} />}
