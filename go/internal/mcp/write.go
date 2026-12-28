@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -228,7 +229,7 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 	if state != "success" {
 		// Still pending, or unreadable: turn it down, so it cannot be approved
 		// later in the Portal, then say the outcome is unclear.
-		log.Printf("mcp: %s not confirmed: approval status %q, reply shape %s", method, state, shapeOf(result, 0))
+		log.Printf("mcp: %s not confirmed: approval status %s, reply shape %s", method, fieldName(state), shapeOf(result, 0))
 		c.deny(ctx, id)
 		return WriteResult{Err: ErrUnclear}, true, ""
 	}
@@ -535,6 +536,17 @@ func createdPath(path string, result map[string]any) string {
 	return strings.TrimSuffix(path, "/") + "/" + id
 }
 
+// plainWord is what a field or status is called; an address, a DNS name or an
+// id does not fit it.
+var plainWord = regexp.MustCompile(`^[a-zA-Z_]{1,30}$`)
+
+func fieldName(s string) string {
+	if plainWord.MatchString(s) {
+		return s
+	}
+	return "?"
+}
+
 // shapeOf is a reply's field names and kinds, never its values, for the log.
 func shapeOf(v any, depth int) string {
 	switch x := v.(type) {
@@ -544,7 +556,7 @@ func shapeOf(v any, depth int) string {
 		}
 		parts := make([]string, 0, len(x))
 		for k, e := range x {
-			parts = append(parts, k+":"+shapeOf(e, depth+1))
+			parts = append(parts, fieldName(k)+":"+shapeOf(e, depth+1))
 		}
 		sort.Strings(parts)
 		return "{" + strings.Join(parts, " ") + "}"

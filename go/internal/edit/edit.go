@@ -559,10 +559,11 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 	stampLive(recordBody, refOf(body))
 	resp, status, werr := c.Rest.Write("POST", "/api/ddi/v1/dns/record", recordBody, nil)
 	// The MCP was asked and could not say it was made (seen live 2026-12-28:
-	// the record was there). It was not there just before, so finding it now
-	// means it was made. Not found, or not known before, stays unconfirmed.
-	if errors.Is(werr, rest.ErrWriteUnclear) && checked {
-		if made, _ := c.sameRecord(zoneID, nameInZone, rtype, rdata); made != nil {
+	// the record was there). It was missing just before, so finding exactly it
+	// now means it was made. A reverse record is not looked for, so an add
+	// that asked for one stays unconfirmed.
+	if errors.Is(werr, rest.ErrWriteUnclear) && checked && recordBody["options"] == nil {
+		if made := c.madeRecord(zoneID, nameInZone, rtype, rdata, recordBody); made != nil {
 			return M{"ok": true, "record": made}, 200
 		}
 	}
@@ -578,6 +579,28 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 	return M{"ok": true, "record": resultOrSelf(resp)}, status
 }
 
+// madeRecord is the whole record an unconfirmed add made, or nil when it is not
+// there, has no id, or differs from what was asked for.
+func (c *Client) madeRecord(zoneID, nameInZone, rtype string, rdata, asked M) M {
+	row, _ := c.sameRecord(zoneID, nameInZone, rtype, rdata)
+	id, _ := row["id"].(string)
+	if id == "" {
+		return nil
+	}
+	got, status, err := c.Rest.GetEx("/api/ddi/v1/"+id, nil)
+	rec := asMap(resultOrSelf(got))
+	if err != nil || status != 200 || rec["id"] != id || !sameRdata(rdata, asMap(rec["rdata"])) {
+		return nil
+	}
+	if ttl, ok := asked["ttl"]; ok && !sameRdata(M{"ttl": ttl}, M{"ttl": rec["ttl"]}) {
+		return nil
+	}
+	if comment, ok := asked["comment"]; ok && comment != rec["comment"] {
+		return nil
+	}
+	return rec
+}
+
 // sameRecord is the record the zone already holds with this name, type and
 // data, or nil. checked is false when the lookup could not be made, in
 // which case nothing is known either way.
@@ -590,7 +613,7 @@ func (c *Client) sameRecord(zoneID, nameInZone, rtype string, rdata M) (found M,
 	}
 	rows, err := c.Rest.GetStrict("/api/ddi/v1/dns/record", map[string]string{
 		"_filter": fmt.Sprintf(`zone=="%s" and name_in_zone=="%s" and type=="%s"`, z, n, t),
-		"_fields": "id,name_in_zone,type,rdata,ttl,comment,disabled,zone,view,absolute_name_spec,absolute_zone_name,tags",
+		"_fields": "id,rdata",
 		"_limit":  "1000",
 	})
 	if err != nil {
