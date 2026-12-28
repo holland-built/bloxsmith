@@ -1,0 +1,1 @@
+import"./index-DJiaLoWn.js";import{t as e}from"./vendor-react-Bss6qGM2.js";var t=e();function n({className:e=``,...n}){return(0,t.jsx)(`select`,{...n,className:`ax-field ax-select ${e}`})}export{n as t};
