@@ -312,6 +312,8 @@ func (s *Service) fetchAtRiskSubnets() (rows []any, total int, totalOK bool, deg
 		rows = append(rows, batch...)
 		offset += len(batch)
 		if len(batch) == 0 || (totalOK && len(rows) >= total) {
+			// It ran out before the number it promised, so rows are missing.
+			degraded = degraded || len(rows) < total
 			break
 		}
 		if page == atRiskPageCap-1 {

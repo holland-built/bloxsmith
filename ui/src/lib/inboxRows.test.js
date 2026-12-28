@@ -248,6 +248,10 @@ test('offline servers are one line, longest first, and the longest is the longes
   assert.deepEqual(rest, [])
   assert.deepEqual([row.title, row.sub, row.href, row.action], ['3 servers are offline', 'branch-dns-04, lab-ns1, store-117', '#infra?status=offline', 'Open servers'])
   assert.match(problemTimeLine(row, now), /^95 days, longest, since Sep 23$/)
+  // A list that was cut short may have left out a longer one.
+  const timed = down.filter((h) => h.offline_since)
+  const [cut] = attentionRows({ inventory: { hosts: timed, zones: [], totals: { hosts: 3 } }, events: { events: [] } }, inboxRows({ hosts: timed }), [], [], now)
+  assert.match(problemTimeLine(cut, now), /^95 days, longest known, since Sep 23$/)
   // One only first seen may have been down for longer than that.
   assert.match(time(down, { 'infra/host/2': at('2026-12-01T00:00:00Z') }), /^95 days, longest known, since Sep 23$/)
   assert.match(time(down, { 'infra/host/2': at('2026-08-01T12:00:00Z') }), /^149 days, longest known, first seen Aug 1$/)

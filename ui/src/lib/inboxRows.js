@@ -72,7 +72,7 @@ export const serverId = (id) => (typeof id === 'string' && id.startsWith('infra/
 export const oldest = (times) => { const t = Math.min(...times.map((v) => v ?? Infinity)); return Number.isFinite(t) ? t : null }
 
 /** What goes before the longest of several times: true only when each start is known, not first seen. */
-const longestOf = (times) => (times.length < 2 ? '' : times.includes(null) ? 'longest known' : 'longest')
+const longestOf = (times, cut) => (times.length < 2 ? '' : cut || times.includes(null) ? 'longest known' : 'longest')
 
 /** "3 servers are offline". One in error may still be connected, so it is not called offline. */
 export function offlineTitle(hosts) {
@@ -103,7 +103,7 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
   if (down.length) {
     const { h, name, since, seen } = down[0]
-    const time = { since, seen, offline: true, longest: longestOf(down.map(({ since }) => since)) }
+    const time = { since, seen, offline: true, longest: longestOf(down.map(({ since }) => since), board.inventory.totals?.hosts > hosts.length) }
     const title = offlineTitle(down.map(({ h }) => h))
     if (down.length === 1 && (h.name || h.ip)) item(0, 'server', name, h, title, h.ip || h.status, 'crit', seen, time)
     else add(0, { key: 'servers-offline', title, sub: named(down.map(({ name }) => name), 4), sev: 'crit', ...time, href: downHref(hosts), action: 'Open servers' })
