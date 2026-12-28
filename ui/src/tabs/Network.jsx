@@ -73,7 +73,7 @@ const oldLine = (at) => `Couldn't refresh. These numbers are from ${at ? whenRea
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('network')
-  const data = useApi('/api/data', { poll: 30000 })
+  const data = useApi('/api/data', { firstRows: true, poll: 30000 })
   const ipam = useApi('/api/csp/ipam-util', { poll: 30000 })
   const dhcp = useApi('/api/csp/dhcp-leases', { poll: 30000 })
   // Totals over a day and a month, so once a minute is plenty.

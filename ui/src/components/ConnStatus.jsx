@@ -2,6 +2,8 @@ import { flushSync } from 'react-dom'
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { tokenFetch } from '../lib/authFetch.js'
 import { noteTenant, useApi, useWatcherCount } from '../lib/api.js'
+import { pageAccount, readyAccount } from '../lib/pageAhead.js'
+import { useRefreshChoice } from '../lib/refresh.js'
 import { setGroups, useGroups } from '../lib/groups.js'
 import { formatWhen, updatedWords } from '../lib/dates.js'
 import { useTick } from '../tabs/overview/useTick.js'
@@ -101,6 +103,18 @@ export default function ConnStatus({ write }) {
   // Another browser tab can switch tenant without reloading this one.
   const activeId = status?.active
   useEffect(() => { noteTenant(activeId) }, [activeId])
+
+  const refresh = useRefreshChoice()
+  const account = locked || switching || statusError || refresh === 'off' ? '' : readyAccount(status, write.data)
+  useEffect(() => {
+    const visible = () => pageAccount(document.hidden ? '' : account)
+    visible()
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      document.removeEventListener('visibilitychange', visible)
+      pageAccount('')
+    }
+  }, [account, parts])
 
   const FEED_KEYS = ['subnets', 'hosts', 'leases']
   // Which of these lists each page that reads /api/data actually shows, so a

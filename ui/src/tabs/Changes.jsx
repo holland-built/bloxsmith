@@ -1,3 +1,4 @@
+import { historySince } from '../lib/pageAhead.js'
 import HistoryItem, { CopyId } from '../components/HistoryItem.jsx'
 import CalmTime from '../components/CalmTime.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
@@ -138,7 +139,7 @@ function History({ who }) {
   const [actor, setActor] = useState(who)
   // Bloxsmith's own record, on this computer, for yesterday's jobs.
   const runs = useApi(yesterday ? '/api/desk/runs' : null)
-  const [since] = useState(() => sinceIso(Date.now()))
+  const [since] = useState(() => historySince() ?? sinceIso(Date.now()))
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
@@ -147,8 +148,8 @@ function History({ who }) {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading, readAtRef, askedAtRef, refetch } = useApi(yesterday ? null : url, { poll: POLL_MS, waitForRefetch: true })
-  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS, waitForRefetch: true })
+  const { data, error, loading, readAtRef, askedAtRef, refetch } = useApi(yesterday ? null : url, { firstRows: true, poll: POLL_MS, waitForRefetch: true })
+  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { firstRows: true, poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS, waitForRefetch: true })
 
   // A new answer, or another choice of day, is judged by the clock as it is then,
   // not as it was at the last half-minute tick: midnight may have passed.
@@ -208,7 +209,7 @@ function History({ who }) {
   // A 200 that carries {status: "error"} is a failed read, so it keeps the
   // last good time instead of becoming one.
   const goodAt = useRef({ data: null, at: null })
-  if (data && data !== goodAt.current.data && data.status !== 'error') goodAt.current = { data, at: new Date() }
+  if (data && data !== goodAt.current.data && data.status !== 'error') goodAt.current = { data, at: readAtRef.current }
   const fetchedAt = goodAt.current.at
 
   const worth = worthNote(peopleState, peopleRefused, band, peopleCap.capped && !oldPeople)

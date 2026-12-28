@@ -172,6 +172,8 @@ const feedFailed = (api) => !api.loading && ((!!api.error && !api.data) || api.d
 export default function Dns() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('dns')
+  // Ask for the rows before the charts, even on a cold open.
+  const data = useAccountFeed(useData(SLICES, { firstRows: true, poll: 30000 }))
   const qps = useAccountFeed(useApi('/api/csp/dns-qps', { poll: 30000 }))
   // A day's averages, so once a minute is plenty.
   const health = useAccountFeed(useApi('/api/csp/dns-health', { poll: 60000 }))
@@ -179,7 +181,6 @@ export default function Dns() {
   // Re-enabled 2026-07-22: MCP calls now carry a bounded 12s deadline (mcp.go post()),
   // so a stalled feed errors out instead of hanging goroutines / starving the upstream.
   const analytics = useAccountFeed(useApi('/api/dns-analytics', { poll: 30000 }))
-  const data = useAccountFeed(useData(SLICES, { poll: 30000 }))
   const dnssec = useAccountFeed(useApi('/api/csp/dnssec', { poll: 30000 }))
   const rpz = useAccountFeed(useApi('/api/csp/rpz', { poll: 30000 }))
   const dtcLbdn = useAccountFeed(useApi('/api/csp/dtc-lbdn', { poll: 30000 }))

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -227,6 +229,7 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 	if state != "success" {
 		// Still pending, or unreadable: turn it down, so it cannot be approved
 		// later in the Portal, then say the outcome is unclear.
+		log.Printf("mcp: %s not confirmed: approval status %s, reply shape %s", method, fieldName(state), shapeOf(result, 0))
 		c.deny(ctx, id)
 		return WriteResult{Err: ErrUnclear}, true, ""
 	}
@@ -236,6 +239,7 @@ func (r *Router) write(ctx context.Context, auth, method, path string, body any,
 	if method == http.MethodPost {
 		itemPath = createdPath(path, result)
 		if itemPath == "" {
+			log.Printf("mcp: %s approved, but no id in the reply, shape %s", method, shapeOf(result, 0))
 			return WriteResult{Err: ErrUnclear}, true, ""
 		}
 	}
@@ -530,6 +534,48 @@ func createdPath(path string, result map[string]any) string {
 		return ""
 	}
 	return strings.TrimSuffix(path, "/") + "/" + id
+}
+
+// plainWord is what a field or status is called; an address, a DNS name or an
+// id does not fit it.
+var plainWord = regexp.MustCompile(`^[a-zA-Z_]{1,30}$`)
+
+func fieldName(s string) string {
+	if plainWord.MatchString(s) {
+		return s
+	}
+	return "?"
+}
+
+// shapeOf is a reply's field names and kinds, never its values, for the log.
+func shapeOf(v any, depth int) string {
+	switch x := v.(type) {
+	case map[string]any:
+		if depth > 4 {
+			return "{...}"
+		}
+		parts := make([]string, 0, len(x))
+		for k, e := range x {
+			parts = append(parts, fieldName(k)+":"+shapeOf(e, depth+1))
+		}
+		sort.Strings(parts)
+		return "{" + strings.Join(parts, " ") + "}"
+	case []any:
+		if len(x) == 0 {
+			return "[]"
+		}
+		return "[" + shapeOf(x[0], depth+1) + "]"
+	case string:
+		var inner any
+		if json.Unmarshal([]byte(x), &inner) == nil {
+			switch inner.(type) {
+			case map[string]any, []any:
+				return "text" + shapeOf(inner, depth+1)
+			}
+		}
+		return "text"
+	}
+	return fmt.Sprintf("%T", v)
 }
 
 // findID is the first "id" in v, looked for breadth first a few levels down.

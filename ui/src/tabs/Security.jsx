@@ -81,7 +81,7 @@ function otherWords(t) {
 
 export default function Security() {
   const savedCharts = useSavedChartPanels('security')
-  const hub = useHeld(useApi('/api/hub/security'))
+  const hub = useHeld(useApi('/api/hub/security', { firstRows: true }))
   // Overview's "critical or high" link, #security?severity=high (risk=high
   // works too). The plain read lists only the newest 50 events, so this asks
   // for every counted critical or high event.
@@ -97,7 +97,7 @@ export default function Security() {
   // Axur is a separate vendor, deliberately polled far slower than the CSP
   // feeds beside it: the counts cover a 30-day window and move in hours.
   const axur = useApi('/api/axur', { poll: 300000 })
-  const currentInsights = useApi('/api/insights-v2')
+  const currentInsights = useApi('/api/insights-v2', { firstRows: true })
   const insights = useApi('/api/insights')
   const ctem = useApi('/api/csp/ctem-exposure', { poll: 30000 })
   const assetInsights = useApi('/api/csp/asset-insights', { poll: 30000 })

@@ -1,25 +1,29 @@
 import { createPortal } from 'react-dom'
 import CalmNav from './components/CalmNav.jsx'
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
-// Every tab is fetched on demand. Before this, all 15 were static imports and
-// the app shipped as one ~903 KB file, so opening #provision — a tab with no
-// charts on it at all — still downloaded recharts and the other 14 tabs.
-//
-// Overview is lazy too, deliberately. The landing tab comes from the URL hash
-// (Overview when there is none), and someone who opens #security never
-// renders Overview at all — an eager Overview is pure dead weight on every one
-// of those loads, and it carries recharts with it.
-//
-// The TABS entries below keep exactly the shape they had (`{ id, label, el }`),
-// so the DEV completeness check and the Palette are untouched by this.
-const Overview = lazy(() => import('./tabs/Overview.jsx'))
-const Network = lazy(() => import('./tabs/Network.jsx'))
-const Dns = lazy(() => import('./tabs/Dns.jsx'))
-const Security = lazy(() => import('./tabs/Security.jsx'))
-const Infra = lazy(() => import('./tabs/Infra.jsx'))
+import { mainPageOpened } from './lib/pageAhead.js'
+
+// Draw an already loaded page without suspending for another import.
+// A failed background import leaves the page's normal fallback in place.
+const loaders = {}
+function mainPage(id, load) {
+  const Lazy = lazy(load)
+  let loaded
+  loaders[id] = async () => { loaded = (await load()).default }
+  return function Page(props) {
+    const [Content] = useState(() => loaded || Lazy)
+    useEffect(() => mainPageOpened({ id, loaders, api: pageFeeds }), [])
+    return <Content {...props} />
+  }
+}
+const Dns = mainPage('dns', () => import('./tabs/Dns.jsx'))
+const Changes = mainPage('history', () => import('./tabs/Changes.jsx'))
+const Network = mainPage('network', () => import('./tabs/Network.jsx'))
+const Infra = mainPage('infra', () => import('./tabs/Infra.jsx'))
+const Security = mainPage('security', () => import('./tabs/Security.jsx'))
+const Overview = mainPage('overview', () => import('./tabs/Overview.jsx'))
 const Assets = lazy(() => import('./tabs/Assets.jsx'))
 const Audit = lazy(() => import('./tabs/Audit.jsx'))
-const Changes = lazy(() => import('./tabs/Changes.jsx'))
 const ProtectedNames = lazy(() => import('./tabs/ProtectedNames.jsx'))
 const Made = lazy(() => import('./tabs/Made.jsx'))
 const HealthReport = lazy(() => import('./tabs/HealthReport.jsx'))
@@ -78,7 +82,7 @@ import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
 import { movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
-import { usePageVias } from './lib/api.js'
+import { pageFeeds, usePageVias } from './lib/api.js'
 import { mergeVia, viaSentence } from './lib/via.js'
 import './components/frame.css'
 import { BrandLogoImg } from './components/BrandLogo.jsx'
