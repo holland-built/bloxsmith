@@ -180,7 +180,7 @@ test.describe('DNS', () => {
       codes: { nxdomain: 1200, servfail: 40, refused: 45, other: 5 }, codes_status: 'ok',
       names: null, names_status: 'error',
     }) }));
-    await page.goto('/#dns');
+    await page.goto('/#dns?failed=1');
     const card = panel(page, 'dns-failed-lookups');
     await expect(card.locator('[data-failed-total] dd')).toHaveText('1,290');
     await expect(card.locator('[data-failed-names]')).toHaveText('not checked');
@@ -193,7 +193,7 @@ test.describe('DNS', () => {
     await installBaselineWorld(page);
     let down = true;
     await page.route('**/api/csp/dns-failures*', (r) => (down ? r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"upstream timeout"}' }) : r.fallback()));
-    await page.goto('/#dns');
+    await page.goto('/#dns?failed=1');
     const card = panel(page, 'dns-failed-lookups');
     // The whole read failed, so no numbers are drawn under the line (GUI audit round 2, B2).
     await expect(card.locator('[data-panel-failed]')).toBeVisible();

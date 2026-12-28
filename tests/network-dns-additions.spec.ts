@@ -135,8 +135,11 @@ const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-
 
 test('zones show which cloud they came from', async ({ page }) => {
   await dns(page);
-  const gcp = zoneCard(page).locator('tbody tr').filter({ hasText: 'inside' }).getByText('GCP', { exact: true });
-  await expect(gcp.first()).toHaveAttribute('title', 'Project example-project');
+  await zoneCard(page).getByLabel('Filter zones').fill('lab');
+  await zoneCard(page).locator('[data-list-row]', { hasText: 'inside' }).getByRole('button').click();
+  const details = zoneCard(page).locator('.group-details');
+  await expect(details).toContainText('GCP');
+  await expect(details).toContainText('Project example-project');
 });
 
 const COMPARE = {
@@ -193,7 +196,9 @@ test('DNS inline Create waits for the edited value and uses its preview account'
     return fulfillJson(route, { ok: true, record: body, account: 'mock/-' });
   });
   await dns(page);
-  await page.getByRole('button', { name: 'Add record', exact: true }).first().click();
+  await zoneCard(page).getByLabel('Filter zones').fill('lab');
+  await zoneCard(page).locator('[data-list-row]', { hasText: 'inside' }).getByRole('button').click();
+  await zoneCard(page).locator('.group-details').getByRole('button', { name: 'Add record', exact: true }).click();
   const panel = page.locator('.inline-change');
   const create = panel.getByRole('button', { name: 'Create' });
   await expect(create).toBeDisabled();
@@ -206,7 +211,8 @@ test('DNS inline Create waits for the edited value and uses its preview account'
   await expect(create).toBeDisabled();
   await panel.getByLabel('Value').fill('192.0.2.11');
   await create.click();
-  await expect(page.getByRole('button', { name: 'Add record', exact: true }).nth(1)).toBeDisabled();
+  await expect(zoneCard(page).getByRole('button', { name: 'Add record', exact: true })).toBeDisabled();
+  await expect(zoneCard(page).locator('[data-list-row]', { hasText: 'outside' }).getByRole('button')).toBeDisabled();
   finish();
   await expect(panel).toContainText('Created the A record');
   expect(sent.at(-1)).toMatchObject({ dry: false, account: 'mock/-', zone_id: ZONES[0].id, value: '192.0.2.11' });

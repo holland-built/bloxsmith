@@ -36,7 +36,7 @@ test('R2-B1 R2-B5 B4: DNS with every read down blames no one panel and shows bar
 
 test('B2: a wholly failed DNS or DHCP read shows the error, not a column of "not checked"', async ({ page }) => {
   await fail(page, '**/api/csp/dns-failures*', '**/api/csp/dhcp-requests*');
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   const failed = panel(page, 'dns-failed-lookups');
   await expect(failed.getByText("Couldn't read these numbers from Infoblox.")).toBeVisible();
   await expect(failed).not.toContainText('not checked');

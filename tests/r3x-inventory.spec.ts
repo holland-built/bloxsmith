@@ -59,7 +59,7 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
   await page.route('**/api/csp/dhcp-requests*', (r) => r.fulfill({ status: 503, body: '' }));
   await page.route('**/api/host-metrics*', (r) => r.fulfill({ status: 503, body: '' }));
   for (const [hash, id, sel] of [
-    ['dns', 'dns-failed-lookups', '[data-panel-failed]'],
+    ['dns?failed=1', 'dns-failed-lookups', '[data-panel-failed]'],
     ['network', 'network-dhcp-requests', '[data-panel-failed]'],
     ['infra', 'infra-host-status', '[data-panel-failed]'],
   ]) {
@@ -79,7 +79,8 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
 test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) => {
   await page.goto('/#dns');
   const zones = panel(page, 'dns-zones');
-  await expect(zones).toContainText('5 minutes');
+  await zones.locator('[data-list-row]', { hasText: 'other.example' }).getByRole('button').click();
+  await expect(zones.locator('.group-details')).toContainText('5 minutes');
   await page.getByRole('tab', { name: /^Other lists/ }).click();
   await expect(panel(page, 'dns-dtc-lbdn')).toContainText('5 minutes');
   for (const id of ['dns-zones', 'dns-dtc-lbdn']) {

@@ -37,9 +37,11 @@ test('11: a zone page has its name in the top bar, DNS lit in the menu, and a li
   await expect(page.getByRole('link', { name: 'DNS', exact: true })).toHaveAttribute('aria-current', 'page');
   const back = zone.locator('[data-item-back]');
   await expect(back).toHaveText('Back to DNS zones');
+  await page.route('**/api/data*', r => json(r, { ...dataPayload(), zones: [ZONE] }));
   await back.click();
   await expect(page).toHaveURL(/#dns\?find=aws\.private$/);
   await expect(page.getByLabel('Filter zones')).toHaveValue('aws.private');
+  await expect(page.locator('.quick-zones tr[data-list-row]').first()).toContainText('aws.private');
 });
 
 test('11: a server page lights Servers and links back to the server list filtered to it', async ({ page }) => {

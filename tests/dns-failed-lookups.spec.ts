@@ -31,7 +31,7 @@ test('changing the window asks for that window and shows its numbers', async ({ 
     asked.push(w);
     return fulfillJson(route, body(w));
   });
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   const p = panel(page);
   await expect(p.locator('[data-failed-total] dd')).toHaveText('120');
   await expect(p.locator('[data-failed-source]')).toHaveText('Every number is for today, from the failed-lookup records.');
@@ -61,7 +61,7 @@ test('a failed reply says it could not be read, never 0', async ({ page }) => {
       names: null, names_status: 'error',
     });
   });
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   const p = panel(page);
   // Every part failed: one line says so and no numbers are drawn (GUI audit round 2, B2).
   await expect(p.locator('[data-panel-failed]')).toContainText("Couldn't read these numbers from Infoblox.");
@@ -71,7 +71,20 @@ test('a failed reply says it could not be read, never 0', async ({ page }) => {
 
 test('a dead request says it could not be read too', async ({ page }) => {
   await page.route('**/api/csp/dns-failures*', (route) => route.fulfill({ status: 500, body: 'boom' }));
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   await expect(panel(page).locator('[data-panel-failed]')).toContainText("Couldn't read these numbers from Infoblox.");
   await expect(panel(page).locator('[data-failed-total]')).toHaveCount(0);
+});
+
+test('Traffic folds related failed names with their combined count', async ({ page }) => {
+  await page.route('**/api/csp/dns-failures*', route => fulfillJson(route, {
+    ...body('today'), names: [{ name: 'a.example.com.', count: 80 }, { name: 'b.example.com.', count: 15 }],
+  }));
+  await page.goto('/#dns?failed=1');
+  const group = panel(page).getByRole('button', { name: '2 names under example.com' });
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel(page).locator('.ev-number')).toHaveText('95');
+  await group.press('Enter');
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel(page).getByText('b.example.com.', { exact: true })).toBeVisible();
 });

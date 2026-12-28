@@ -24,9 +24,7 @@ async function world(page: Page) {
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', complete: true, truncated: false, total: MANY, counted: MANY, returned: MANY, events, blocked: MANY, logged: 0, counts: { critical: 0, high: MANY, medium: 0, low: 0 } } }));
 }
 
-// DNS keeps its failed lookups under the zones, which is what its page is longer by.
 const LISTS: { name: string; hash: string; list: string; row: string; filter: string; first: string; last: string; what: string; size?: number; under?: number }[] = [
-  { name: 'DNS', hash: '#dns', list: '[data-panel-id="dns-zones"]', row: 'tr[data-list-row]', filter: 'Filter zones', first: 'zone-000.example', last: 'zone-619.example', what: 'zones', under: 1.8 },
   { name: 'Security', hash: '#security', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
   { name: "Security from Overview's Open events", hash: '#security?severity=high', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
 ];
@@ -112,4 +110,57 @@ test('Networks searches all 5,000 rows, including collapsed groups, without pagi
   await expect(rows).toHaveCount(227);
   await filter.fill('');
   await expect(rows).toHaveCount(2);
+});
+
+test('DNS searches all 5,000 zones and restores the selected match after Back and reload', async ({ page }) => {
+  await world(page);
+  const large = Array.from({ length: 5000 }, (_, i) => ({
+    ...zones[0], id: 'dns/auth_zone/large-' + i, fqdn: 'site-' + i + '.corp.example.',
+    issues: i < 6 ? ['TTL Too Low'] : [], anomaly: i < 6, ttl: i < 6 ? 30 : 3600,
+  }));
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones: large } }));
+  await page.goto('/#dns');
+  const list = page.locator('[data-panel-id="dns-zones"]');
+  const rows = list.locator('tr[data-list-row]');
+  const filter = list.getByLabel('Filter zones');
+  await expect(list.locator('.zone-bar')).toContainText('5,000');
+  await expect(rows).toHaveCount(3);
+  await expect(list.getByRole('button', { name: /^(Next|Previous)$/ })).toHaveCount(0);
+  await filter.fill('site-4999');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('site-4999.corp.example');
+  await rows.getByRole('button').click();
+  const details = list.locator('.group-details');
+  await expect(details).toContainText('site-4999.corp.example');
+  await page.evaluate(() => { window.location.hash = '#reports'; });
+  await expect(list).toHaveCount(0);
+  await page.goBack();
+  await expect(details).toContainText('site-4999.corp.example');
+  await page.reload();
+  await expect(filter).toHaveValue('site-4999');
+  await expect(rows).toHaveCount(1);
+  await expect(details).toContainText('site-4999.corp.example');
+  await filter.fill('site-49');
+  const more = list.getByRole('button', { name: 'Show 25 more', exact: true }).first();
+  await expect(more).toBeVisible();
+  const before = await rows.count();
+  expect(before).toBeLessThan(111);
+  await more.click();
+  await expect(rows).toHaveCount(before + 25);
+});
+
+test('DNS drops the selected zone, filter and draft when accounts change', async ({ page }) => {
+  await world(page);
+  await page.goto('/#dns');
+  const list = page.locator('[data-panel-id="dns-zones"]');
+  const filter = list.getByLabel('Filter zones');
+  await filter.fill('zone-619');
+  await list.locator('tr[data-list-row]').getByRole('button').click();
+  await list.getByRole('button', { name: 'Add record' }).click();
+  await list.getByRole('textbox', { name: 'Name', exact: true }).fill('first-account');
+  await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('bx:tenant-changed'), { tenant: 'other-tenant' })));
+  await expect(filter).toHaveValue('');
+  await expect(list.locator('.inline-change')).toHaveCount(0);
+  await expect(list.locator('.group-details')).toHaveCount(0);
+  await expect(page).toHaveURL(/#dns$/);
 });

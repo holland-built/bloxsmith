@@ -87,7 +87,7 @@ test('Security: Back from the critical or high list opens the same filter and pa
   await expect(range(events(page))).toHaveText('25 to 36 of 130 names');
 });
 
-test('a form open on a row keeps what was typed while the page is turned', async ({ page }) => {
+test('a form keeps what was typed when its row is filtered out', async ({ page }) => {
   await world(page);
   const base = dataPayload();
   const subnets = Array.from({ length: 40 }, (_, i) => ({ id: `ipam/subnet/m${i}`, addr: `10.100.${i}.0`, cidr: 24, name: `net-${two(i)}`, site: '–', total: 1000, used: 999 - i, util: Math.round((999 - i) / 10) }));
@@ -96,15 +96,19 @@ test('a form open on a row keeps what was typed while the page is turned', async
 
   await page.goto('/#dns');
   const dns = panel(page, 'dns-zones');
-  await dns.getByRole('button', { name: 'Add record', exact: true }).first().click({ timeout: 20_000 });
+  const filter = dns.getByLabel('Filter zones');
+  await filter.fill('zone-000');
+  await dns.locator('tr[data-list-row]').getByRole('button').click();
+  await dns.getByRole('button', { name: 'Add record', exact: true }).click();
   const name = dns.getByRole('textbox', { name: 'Name', exact: true });
   await name.fill('half-typed');
   await dns.getByLabel('Value').fill('192.0.2.10');
-  await next(dns).click();
-  await expect(range(dns)).toHaveText('13 to 24 of 40 zones');
-  await expect(name).toBeHidden();
-  await expect(dns.locator('tr[data-list-row]:visible')).toHaveCount(12);
-  await previous(dns).click();
+  await filter.fill('zone-039');
+  await expect(dns.locator('tr[data-list-row]')).toHaveCount(1);
+  await expect(dns.locator('tr[data-list-row]')).toContainText('zone-039');
+  await expect(name).toHaveValue('half-typed');
+  await expect(dns.locator('.inline-change h3')).toContainText('zone-000');
+  await filter.fill('');
   await expect(name).toBeVisible();
   await expect(name).toHaveValue('half-typed');
   await expect(dns.getByLabel('Value')).toHaveValue('192.0.2.10');

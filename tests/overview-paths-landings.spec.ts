@@ -60,8 +60,8 @@ async function world(page: Page) {
 // Security's list of names is not a grid panel since 2026-12-23.
 const at = (panel: string) => (panel === 'security' ? '[data-sec-list]' : `[data-panel-id="${panel}"]`);
 const line = (page: Page, panel: string) => page.locator(`${at(panel)} [data-landing-filter]`);
-const rowsOf = (page: Page, panel: string) => panel === 'network-exhaustion'
-  ? page.locator('.quick-nets tr[data-list-row]')
+const rowsOf = (page: Page, panel: string) => panel === 'network-exhaustion' || panel === 'dns-zones'
+  ? page.locator(`${at(panel)} tr[data-list-row]`)
   : page.locator(`${at(panel)} :is(tbody tr:not(.sec-panel), [data-ev-row])`);
 
 // In view, not under the sticky header, and holding keyboard focus.
@@ -97,7 +97,12 @@ for (const size of SIZES) {
       await page.goto(`/${c.hash}`);
       await expect(line(page, c.panel)).toContainText(c.text);
       await expect(rowsOf(page, c.panel)).toHaveCount(c.rows.length);
-      for (const [i, r] of c.rows.entries()) await expect(rowsOf(page, c.panel).nth(i)).toContainText(r);
+      if (c.panel === 'dns-zones') {
+        for (const r of c.rows) await expect(rowsOf(page, c.panel).filter({ hasText: r })).toHaveCount(1);
+        if (c.name === 'not signed') await expect(page.locator(at(c.panel)).getByRole('button', { name: /Not signed/i })).toHaveAttribute('aria-expanded', 'true');
+      } else {
+        for (const [i, r] of c.rows.entries()) await expect(rowsOf(page, c.panel).nth(i)).toContainText(r);
+      }
       await expectLanded(page, c.panel);
 
       await page.reload();
