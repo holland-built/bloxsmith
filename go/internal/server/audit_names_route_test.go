@@ -96,3 +96,21 @@ func TestAuditNamesFailuresAreNotMissingOrCached(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditNamesKeepsTheRestWhenOneItemHasNoName(t *testing.T) {
+	const other = "00000000-0000-4000-8000-000000000002"
+	up := &countingUpstream{calls: map[string]int{}, respond: func(w http.ResponseWriter, r *http.Request) bool {
+		fmt.Fprintf(w, `{"results":[{"id":"dns/auth_zone/%s","fqdn":"demo.example."},{"id":"dns/auth_zone/%s"}]}`, auditID, other)
+		return true
+	}}
+	h, _ := newCachedChassis(t, up)
+	rr := get(h, auditZone+auditID+","+other)
+	var reply struct {
+		Status string
+		Items  map[string]map[string]string
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &reply); err != nil || reply.Status != "ok" ||
+		reply.Items["dns/auth_zone/"+auditID]["name"] != "demo.example" || reply.Items["dns/auth_zone/"+other]["name"] != "" || len(reply.Items) != 2 {
+		t.Fatalf("reply: %s", rr.Body.String())
+	}
+}
