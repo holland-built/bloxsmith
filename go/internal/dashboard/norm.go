@@ -39,28 +39,31 @@ func normSubnets(raw []any) []map[string]any {
 		var totalV, usedV, utilV any
 		if totalReported {
 			total := toInt(rawTotal)
-			used := toInt(orAny(u["used"], u["used_count"], 0))
-			pct := 0
-			if total != 0 {
-				pct = int(math.RoundToEven(float64(used) / float64(total) * 100))
+			totalV = total
+			// A known capacity alone does not establish that no addresses are used.
+			if rawUsed, ok := firstPresent(u, "used", "used_count"); ok {
+				used := toInt(rawUsed)
+				pct := 0
+				if total != 0 {
+					pct = int(math.RoundToEven(float64(used) / float64(total) * 100))
+				}
+				usedV, utilV = used, pct
 			}
-			totalV, usedV, utilV = total, used, pct
 		}
 		tags := asMap(s["tags"])
 		cloud, cloudDetail := cloudOfSubnet(s)
-		cidr := s["cidr"]
-		if cidr == nil {
-			cidr = 0
-		}
 		out = append(out, map[string]any{
-			"id":    idOf(s["id"]),
-			"name":  orStr(s["name"], s["address"], ""),
-			"addr":  orStr(s["address"], ""),
-			"cidr":  cidr,
-			"total": totalV,
-			"used":  usedV,
-			"util":  utilV,
-			"site":  orStr(tags["site"], tags["location"], "–"),
+			"id":     idOf(s["id"]),
+			"name":   orStr(s["name"], s["address"], ""),
+			"addr":   orStr(s["address"], ""),
+			"space":  s["space"],
+			"parent": s["parent"],
+			"tags":   s["tags"],
+			"cidr":   s["cidr"],
+			"total":  totalV,
+			"used":   usedV,
+			"util":   utilV,
+			"site":   orStr(tags["site"], tags["location"], "–"),
 			// Which public cloud it was discovered in, if any (cloud.go).
 			"cloud":        cloud,
 			"cloud_detail": cloudDetail,

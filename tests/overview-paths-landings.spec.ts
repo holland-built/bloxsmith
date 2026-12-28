@@ -60,7 +60,9 @@ async function world(page: Page) {
 // Security's list of names is not a grid panel since 2026-12-23.
 const at = (panel: string) => (panel === 'security' ? '[data-sec-list]' : `[data-panel-id="${panel}"]`);
 const line = (page: Page, panel: string) => page.locator(`${at(panel)} [data-landing-filter]`);
-const rowsOf = (page: Page, panel: string) => page.locator(`${at(panel)} :is(tbody tr:not(.sec-panel), [data-ev-row])`);
+const rowsOf = (page: Page, panel: string) => panel === 'network-exhaustion'
+  ? page.locator('.quick-nets tr[data-list-row]')
+  : page.locator(`${at(panel)} :is(tbody tr:not(.sec-panel), [data-ev-row])`);
 
 // In view, not under the sticky header, and holding keyboard focus.
 async function expectLanded(page: Page, panel: string) {
@@ -80,7 +82,7 @@ async function expectLanded(page: Page, panel: string) {
 }
 
 const CASES = [
-  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 networks are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
+  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 networks are 70% full or more.', rows: ['10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
   { name: 'security', hash: '#security?severity=high', panel: 'security', text: 'Critical or high only: 3 events', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
   { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /^1 zone with this problem/, rows: ['low.example'], cleared: /#dns$/ },
   { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: '2 zones with DNS timing problems.', rows: ['low.example', 'neg.example'], cleared: /#dns$/ },
@@ -230,7 +232,8 @@ for (const bad of ['abc', '150', '-5', '%20']) {
     await world(page);
     await page.goto(`/#network?minUtil=${bad}&links=1`);
     const card = page.locator('[data-panel-id="network-exhaustion"]');
-    await expect(rowsOf(page, 'network-exhaustion')).toHaveCount(SUBNETS.length);
+    await page.getByLabel('Filter networks').fill('10.');
+    await expect.poll(async () => new Set(await rowsOf(page, 'network-exhaustion').locator('strong').allTextContents()).size).toBe(SUBNETS.length);
     await expect(line(page, 'network-exhaustion')).toHaveCount(0);
     await expect(card).not.toContainText('NaN');
     await expect(card.getByRole('button', { name: 'Clear filter' })).toHaveCount(0);

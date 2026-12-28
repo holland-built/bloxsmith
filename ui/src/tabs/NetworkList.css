@@ -3,13 +3,13 @@
 .net-bar { display:flex; align-items:center; gap:16px; margin-bottom:16px; color:var(--color-muted) }
 .net-bar input { width:320px; height:36px; padding:0 12px; border:1px solid var(--color-field-border); border-radius:10px; color:inherit }
 .net-bar span { margin-right:auto }
-.quick-nets table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
-.quick-nets th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
-.quick-nets td { padding:11px 16px; border-top:1px solid var(--color-card-border); vertical-align:middle }
+.quick-nets > table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
+.quick-nets > table th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
+.quick-nets > table td { padding:11px 16px; border-top:1px solid var(--color-card-border); vertical-align:middle }
 /* Used and Free read as number columns; the last column holds each row's ••• menu. */
-.quick-nets :is(th,tr:not(.net-panel) > td):is(:nth-child(5),:nth-child(6)) { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
-.quick-nets tr:not(.net-panel) > th:last-child, .quick-nets tr:not(.net-panel) > td:last-child { width:1%; text-align:right; white-space:nowrap }
-.quick-nets td:first-child > a { font-weight:500; white-space:nowrap }
+.quick-nets > table :is(th,tr:not(.net-panel) > td):is(:nth-child(5),:nth-child(6)) { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+.quick-nets > table tr:not(.net-panel) > th:last-child, .quick-nets > table tr:not(.net-panel) > td:last-child { width:1%; text-align:right; white-space:nowrap }
+.quick-nets > table td:first-child > a { font-weight:500; white-space:nowrap }
 /* A long IP space name wraps; otherwise it pushes the row's menu off the screen. */
 .quick-nets .list-tag { white-space:normal; overflow-wrap:anywhere }
 .quick-nets .net-acts { display:inline-flex; align-items:center; justify-content:flex-end; gap:12px; vertical-align:middle }
@@ -32,9 +32,12 @@
 @media (max-width: 900px) {
   .net-bar { flex-wrap: wrap; gap: 10px; }
   .net-bar input { max-width: 100%; min-width: 0; }
-  .quick-nets :is(td,th) { padding-inline: 8px; overflow-wrap: anywhere; }
-  .quick-nets td:first-child > a { white-space: normal; }
+  .quick-nets > table :is(td,th) { padding-inline: 8px; overflow-wrap: anywhere; }
+  .quick-nets > table td:first-child > a { white-space: normal; }
   .net-use-bar { width: 48px; }
   /* Name, Site and Used are on each network's own page. */
-  .quick-nets tr:not(.net-panel) > :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5)) { display: none; }
+  .quick-nets > table tr:not(.net-panel) > :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5)) { display: none; }
 }
+.net-buttons { display:flex; flex-wrap:wrap; gap:8px 12px; margin:8px 0 }
+.quick-nets .group-list .net-use-bar { width:clamp(42px,6vw,86px) }
+.quick-nets .group-details .inline-buttons { flex-wrap:wrap }

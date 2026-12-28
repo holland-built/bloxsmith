@@ -111,14 +111,16 @@ test('a form open on a row keeps what was typed while the page is turned', async
 
   await page.goto('/#network');
   const nets = panel(page, 'network-exhaustion');
-  await nets.locator('tr[data-list-row]').first().locator('[data-row-menu]').click({ timeout: 20_000 });
-  await page.getByRole('menuitem', { name: 'Return an IP' }).click();
+  await nets.locator('tr[data-list-row]').first().click({ timeout: 20_000 });
+  await nets.getByRole('button', { name: 'Return an IP' }).click();
   const ip = nets.getByPlaceholder('Full IP address');
   await ip.fill('10.100.0.77');
-  await next(nets).click();
-  await expect(range(nets)).toHaveText('11 to 20 of 40 networks');
-  await expect(ip).toBeHidden();
-  await previous(nets).click();
+  const filter = nets.getByLabel('Filter networks');
+  await filter.fill('10.100.1.0');
+  await expect(nets.locator('tr[data-list-row]').first()).toContainText('10.100.1.0');
+  await expect(ip).toHaveValue('10.100.0.77');
+  await expect(nets.locator('.group-details')).toContainText('10.100.0.0/24');
+  await filter.fill('');
   await expect(ip).toBeVisible();
   await expect(ip).toHaveValue('10.100.0.77');
 });

@@ -1,3 +1,4 @@
+import { isTiny, isUnused, isV6 } from '../../lib/networkRows.js'
 // What Overview's table and Services board say, worked out once so
 // they can never disagree. Everything here reads the feeds Overview already
 // fetches. Nothing is estimated, and a feed that did not answer stays
@@ -407,7 +408,7 @@ export const networkHref = (n) => itemHref({ kind: 'network', value: cidrOf(n), 
 // Fullest first, less the tiny link networks (/29 and smaller) that are always
 // full, as the Networks page leaves them out.
 export function measuredNetworks(subnets) {
-  return subnets.filter((n) => n.addr && (Number(n.cidr) || 0) <= 28).map((n) => ({ n, use: usageOf(n) }))
+  return subnets.filter((n) => n.addr && !isTiny(n) && !isUnused(n) && !isV6(n)).map((n) => ({ n, use: usageOf(n) }))
     .filter(({ use }) => use.pct !== null)
     .sort((a, b) => b.use.pct - a.use.pct || (a.use.free ?? Infinity) - (b.use.free ?? Infinity))
 }

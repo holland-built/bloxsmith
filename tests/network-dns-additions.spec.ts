@@ -60,11 +60,11 @@ async function unusedPages(page: import('@playwright/test').Page) {
 test('Show unused networks pages through every unused network in the tenant, not just the loaded ones', async ({ page }) => {
   const asked = await unusedPages(page);
   await network(page);
-  const box = table(page).getByRole('link', { name: 'Show unused networks (47,661)' });
+  const box = table(page).getByRole('link', { name: /unused/ });
   await expect(box).toBeVisible({ timeout: 20_000 });
   await box.click();
   await expect(page).toHaveURL(/unused=1/);
-  const rows = table(page).locator('tbody tr');
+  const rows = table(page).locator('tr[data-list-row]');
   await expect(range(table(page))).toHaveText('1 to 10 of 47,661 unused networks');
   await expect(rows).toHaveCount(10);
   await expect(rows.first()).toContainText('10.50.0.0');
@@ -96,25 +96,26 @@ test('Show unused networks pages through every unused network in the tenant, not
   // Back to every network: the table of loaded networks returns, filter and all.
   await table(page).getByRole('link', { name: 'Show all networks' }).click();
   await expect(page).not.toHaveURL(/unused=1/);
-  await expect(rows).toHaveCount(2);
+  await table(page).getByLabel('Filter networks').fill('10.0.');
   await expect(rows.filter({ hasText: '10.0.0.0' })).toHaveCount(1);
   await expect(rows.filter({ hasText: '10.0.1.0' })).toHaveCount(1);
   await expect(table(page).getByRole('textbox', { name: 'Filter networks' })).toBeVisible();
   await expect(table(page).getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
 });
 
-test('networks show which cloud they came from, with the account in the hover', async ({ page }) => {
+test('networks show which cloud they came from, with the account in the details', async ({ page }) => {
   await network(page);
-  const rows = table(page).locator('tbody tr');
-  const aws = rows.filter({ hasText: '10.0.1.0' }).getByText('AWS', { exact: true });
-  await expect(aws).toHaveAttribute('title', 'Zone us-east-1a · subnet-0123456789abcdef0');
+  const rows = table(page).locator('tr[data-list-row]');
+  await table(page).getByLabel('Filter networks').fill('10.0.');
+  await rows.filter({ hasText: '10.0.1.0' }).click();
+  await expect(table(page).locator('.group-details')).toContainText('AWS Zone us-east-1a · subnet-0123456789abcdef0');
   await table(page).getByRole('button', { name: /^Show tiny networks/ }).click();
   // The address keeps them, so Back, a reload and a shared link do too.
   await expect(page).toHaveURL(/links=1/);
   await page.reload();
   await expect(table(page).getByRole('button', { name: 'Hide tiny networks' })).toBeVisible({ timeout: 20_000 });
-  const azure = rows.filter({ hasText: '10.0.2.0' }).getByText('Azure', { exact: true });
-  await expect(azure).toHaveAttribute('title', /Subscription 11111111/);
+  await rows.filter({ hasText: '10.0.2.0' }).click();
+  await expect(table(page).locator('.group-details')).toContainText('Azure Subscription 11111111');
 });
 
 const ZONES = [
@@ -223,19 +224,21 @@ test('network offers the next free address before reserving it', async ({ page }
     return fulfillJson(route, { ok: true, addresses: [{ address: '10.0.0.20' }], account: 'mock/-' });
   });
   await network(page, { subnets: SUBNETS.length, subnetsUnused: 2 });
-  // Reserve next free is in each network row's ••• menu on the Addresses table.
+  await table(page).getByLabel('Filter networks').fill('10.0.');
   const nets = page.locator('.quick-nets');
-  const networkRow = nets.locator('tbody tr:not(.net-panel)').filter({ hasText: '10.0.0.0' }).last();
-  await networkRow.getByRole('button', { name: /^Actions for/ }).click();
-  await page.getByRole('menuitem', { name: 'Reserve next free' }).click();
+  const networkRow = nets.locator('tr[data-list-row]').filter({ hasText: '10.0.0.0' }).last();
+  await networkRow.click();
+  await nets.getByRole('button', { name: 'Reserve an IP' }).click();
   const panel = page.locator('.inline-change');
   await expect(panel).toContainText('10.0.0.20 offered');
   expect(sent).toEqual([{ dry: true, subnet_id: 's1', count: 1 }]);
-  const other = nets.getByRole('button', { name: /^Actions for/ }).first();
+  const other = nets.locator('tr[data-list-row]', { hasText: '10.0.1.0' }).getByRole('button');
   await expect(other).toBeEnabled();
   await panel.getByRole('button', { name: 'Reserve', exact: true }).click();
-  // While it sends, no other row's menu opens.
+  // Keep the target on screen while the write is pending.
   await expect(other).toBeDisabled();
+  await expect(nets.getByLabel('Filter networks')).toBeDisabled();
+  await expect(nets.getByLabel('Group by')).toBeDisabled();
   finish();
   await expect(panel).toContainText('Reserved 10.0.0.20');
   expect(sent[1]).toMatchObject({ dry: false, account: 'mock/-', subnet_id: 's1', count: 1 });

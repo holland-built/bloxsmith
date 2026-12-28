@@ -176,17 +176,19 @@ test('12: the network count says only what the filter matches, and no total it d
   await installBaselineWorld(page);
   await page.goto('/#network');
   const bar = page.locator('.net-bar');
-  await expect(bar).toContainText('3 networks · 1 nearly full');
+  await expect(bar).toContainText('3 networks in');
   // 10.20.0.0/24 is 85% full: the 98% one is outside the filter, so it is not counted.
   await page.getByLabel('Filter networks').fill('10.20.0.0');
-  await expect(bar).toContainText('1 matching · 3 total');
+  await expect(bar).toContainText(/1 networks? in 1/);
+  await expect(page.locator('.quick-nets tr[data-list-row] [data-state="crit"]')).toHaveCount(0);
   await expect(bar).not.toContainText('nearly full');
   // With no total in the answer, the count does not make one up from what was read.
   const data = dataPayload();
   await page.route('**/api/data*', (r) => r.fulfill({ json: { ...data, _totals: { ...data._totals, subnets: undefined } } }));
   await page.reload();
   await page.getByLabel('Filter networks').fill('10.20.0.0');
-  await expect(bar.getByText(/^1 network$/)).toBeVisible();
+  await expect(bar).toContainText(/1 networks? in 1/);
+  await expect(page.locator('[data-net-partial]')).toContainText('How many there are in all is not known');
 });
 
 // ---- Risky names ----

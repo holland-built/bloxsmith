@@ -76,7 +76,8 @@ test('a network is labelled with the count Infoblox reports, which Used plus Fre
   await page.goto('/#network');
   // The row gives the server's count, never one worked out from the prefix.
   const row = page.locator('.quick-nets tbody tr').filter({ hasText: '10.30.0.0/24' });
-  await expect(row.locator('td').nth(4)).toHaveText('249');
-  await expect(row).toContainText('5 free');
+  await row.click();
+  await expect(page.locator('.group-details')).toContainText('249 of 254');
+  await expect(page.locator('.group-details')).toContainText('5 addresses');
   await expect(page.getByText(/\b256\b/)).toHaveCount(0);
 });

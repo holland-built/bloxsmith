@@ -43,7 +43,7 @@ test('built quick-job imports fit the existing browser download budget', (t) => 
   t.diagnostic(`${total} B / ${budget} B; ${budget - total} B remaining`);
   assert.ok(total <= budget, initial.map((p) => `${statSync(p).size} ${p}`).join('\n'));
   assert.ok(!initial.includes(chunk('charts')), 'Charts must stay off the quick-job route');
-  assert.ok(!initial.includes(chunk('Automate')), 'The DNS form stays out of Reserve an IP');
+  assert.ok(!initial.includes(chunk('AutomateForms')), 'The DNS form stays out of Reserve an IP');
 });
 
 test('the wizard stays out of the eager entry', () => {

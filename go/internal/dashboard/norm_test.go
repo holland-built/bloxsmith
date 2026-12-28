@@ -94,3 +94,25 @@ func TestNormAuditItemDescription(t *testing.T) {
 		t.Fatalf("resource_name: got %v, want web.example.", got)
 	}
 }
+
+func TestSubnetGroupingAndUnknownUsage(t *testing.T) {
+	rows := normSubnets([]any{
+		map[string]any{
+			"space": "ipam/ip_space/1", "parent": "ipam/address_block/2",
+			"tags":        map[string]any{"department": "Sales"},
+			"utilization": map[string]any{"total": 256},
+		},
+		map[string]any{"cidr": 0, "utilization": map[string]any{"total": 256, "used": 0}},
+	})
+	r := rows[0]
+	if r["space"] != "ipam/ip_space/1" || r["parent"] != "ipam/address_block/2" || asMap(r["tags"])["department"] != "Sales" {
+		t.Fatalf("lost grouping fields: %v", r)
+	}
+	if r["total"] != 256 || r["used"] != nil || r["util"] != nil || r["cidr"] != nil {
+		t.Fatalf("invented usage or prefix: %v", r)
+	}
+	r = rows[1]
+	if r["space"] != nil || r["parent"] != nil || r["tags"] != nil || r["used"] != 0 || r["util"] != 0 || r["cidr"] != 0 {
+		t.Fatalf("lost measured zero or invented grouping fields: %v", r)
+	}
+}

@@ -428,7 +428,7 @@ test.describe('touch', () => {
     await world(page);
     await slowSearch(page);
     await page.goto('/#network');
-    const behind = page.locator('.quick-nets tbody a[href^="#dossier"]').last();
+    const behind = page.locator('.group-details a[data-item-link=network]');
     await behind.scrollIntoViewIfNeeded();
     const at = (await behind.boundingBox())!;
     const find = header(page).getByRole('button', { name: 'Search', exact: true });

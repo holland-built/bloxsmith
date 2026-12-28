@@ -102,7 +102,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		// Fullest first, sorted by Infoblox across the whole tenant: a tenant
 		// can hold more subnets than one 5,000-row read (72,496 on the live
 		// one), so sorting only what came back would miss the fullest.
-		params := map[string]string{"_fields": "name,address,cidr,utilization", "_limit": "5000",
+		params := map[string]string{"_fields": "name,address,cidr,utilization,space,parent", "_limit": "5000",
 			"_is_total_size_needed": "true", "_order_by": "utilization.utilization desc"}
 		if addr := aiStr(args["address"]); addr != "" {
 			if aiAddrRE.MatchString(addr) {

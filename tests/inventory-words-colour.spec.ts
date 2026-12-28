@@ -94,6 +94,7 @@ for (const theme of ['dark', 'light']) {
       ] as const;
       for (const [name, mark, want] of tracks) {
         await page.getByRole('tab', { name: name === 'IP space' ? /^IP spaces/ : /^Networks/ }).click();
+        if (name === 'Subnet') await page.getByLabel('Filter networks').fill('10.10');
         await expect(mark).toBeVisible();
         const { fill, surface } = await mark.evaluate(el => ({
           fill: getComputedStyle(el).backgroundColor,
@@ -123,7 +124,7 @@ test.describe('ok state', () => {
   });
 
   test('B9: numbers stay in plain summaries with no headline strip', async ({ page }) => {
-    for (const [id, name, words] of [['network', 'Networks', '1 nearly full'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
+    for (const [id, name, words] of [['network', 'Networks', '3 networks in'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
       await page.goto('/#' + id);
       await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
       await expect(page.getByRole('tabpanel')).toContainText(words);

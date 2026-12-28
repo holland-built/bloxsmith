@@ -119,7 +119,7 @@ export const PANEL_HELP = {
     look: 'Last 30 days ends with yesterday. With servers in HA pairs both answer each request, so a count can be up to twice the devices asking. A number not read says "not checked".',
   },
   'network-exhaustion': {
-    what: 'Every network that loaded, how full each one is, and how many of its addresses are used and free. The fullest come first until you press a heading.',
+    what: 'Group networks by IP space, range or use. Pick a network to see its free addresses, reserve an IP or return one.',
     look: 'Amber from 70% full, red from 90%. A network nobody measured says Not known, gets no bar, and sorts to the bottom whichever way you sort.',
   },
 

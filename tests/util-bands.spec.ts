@@ -57,8 +57,8 @@ test('Status: the network cell counts by the same bands', async ({ page }) => {
 
 test('Network: the headline and the table agree with Status', async ({ page }) => {
   await page.goto('/#network');
-  await expect(page.locator('.net-bar')).toContainText('1 nearly full');
-  await expect(page.locator('.quick-nets tbody [data-state="warn"]')).toHaveCount(2);
+  await expect(page.locator('.quick-nets tr[data-list-row] [data-state="crit"]')).toHaveCount(1);
+  await expect(page.locator('.quick-nets tr[data-list-row] [data-state="warn"]')).toHaveCount(2);
 
   // The list's own colours for the same two bands.
   const list = page.locator('[data-panel-id="network-exhaustion"]');
@@ -79,7 +79,7 @@ test('Daily: the network count is the red band, and opens Network at it', async 
   await row.getByRole('link', { name: 'Networks', exact: true }).click();
   await expect(page).toHaveURL(/#network\?minUtil=90&links=1$/);
   // And the list it opens holds that one subnet and not the 88% one.
-  const rows = page.locator('[data-panel-id="network-exhaustion"] tbody tr');
+  const rows = page.locator('[data-panel-id="network-exhaustion"] tr[data-list-row]');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('10.0.91.0');
 });

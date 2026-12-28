@@ -52,15 +52,14 @@ test('Shared zones name the view and shared networks require a known IP space', 
   await page.locator('.quick-zones').getByRole('button', { name: 'Add record' }).first().click()
   await expect(page.locator('.inline-change h3')).toHaveText('New record in corp.example (external)')
   await page.goto('/#network')
-  // Reserve is in each row's ••• menu (UX round 3, A 1), greyed in both.
-  const menus = page.getByRole('button',{name:/^Actions for/})
-  await expect(menus).toHaveCount(2)
-  for (const menu of await menus.all()) {
-    await menu.click()
-    await expect(page.getByRole('menuitem',{name:/Reserve next free/})).toHaveAttribute('aria-disabled','true')
-    await page.keyboard.press('Escape')
+  await page.getByLabel('Filter networks').fill('10.10')
+  const twins = page.locator('.quick-nets tr[data-list-row]')
+  await expect(twins).toHaveCount(2)
+  for (const twin of await twins.all()) {
+    await twin.click()
+    await expect(page.locator('.group-details').getByRole('button',{name:'Reserve an IP'})).toBeDisabled()
+    await expect(page.locator('.group-details')).toContainText('This network is in more than one IP space. Open the network to see which one')
   }
-  await expect(page.getByText('This network is in more than one IP space. Open the network to see which one.')).toHaveCount(2)
 })
 
 for (const overlaps of [
@@ -82,35 +81,35 @@ for (const overlaps of [
   const checked = page.waitForResponse('**/api/ipam/overlaps*')
   await page.goto('/#network')
   await checked
-  const reserve = page.getByRole('menuitem',{name:'Reserve next free'})
-  const menu = page.getByRole('button',{name:'Actions for 10.30.0.0/24'})
+  const reserve = page.locator('.group-details').getByRole('button',{name:'Reserve an IP'})
+  const menu = page.locator('.quick-nets tr[data-list-row]').first()
   // Only a range seen in two spaces blocks Reserve; the request names this network by its id.
   await menu.click()
-  await expect(reserve).not.toHaveAttribute('aria-disabled','true')
+  await expect(reserve).toBeEnabled()
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (IP space not known)')
   await page.getByRole('button',{name:'Cancel'}).click()
   // The network's own page names it, as a link.
-  await page.locator('.quick-nets a',{hasText:'10.30.0.0/24'}).click()
+  await page.locator('.group-details a[data-item-link=network]').click()
   await expect(page.locator('[data-item-details]').getByRole('link',{name:'Office',exact:true})).toBeVisible()
 })
 
-test('Addresses is one table, fullest first, with Reserve next free in each row\'s menu', async ({ page }) => {
+test('Addresses is one table, fullest first, with Reserve in each network', async ({ page }) => {
   await installBaselineWorld(page)
   await page.addInitScript(() => localStorage.setItem('theme','light'))
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
   await page.goto('/#network')
   await expect(page.locator('.calm-top h1')).toHaveText('Addresses')
-  await expect(page.locator('.net-bar')).toContainText('3 networks · 1 nearly full')
-  await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.30.0.0/24', '10.20.0.0/24', '10.10.0.0/24'])
-  await expect(page.locator('.quick-nets tbody tr').first().locator('[data-state]')).toHaveAttribute('data-state', 'crit')
-  await expect(page.locator('.quick-nets tbody tr').first()).toContainText('5 free')
-  await expect(page.locator('.quick-nets a', {hasText:'10.30.0.0/24'})).toHaveAttribute('href', /#dossier\?kind=network&q=10\.30\.0\.0%2F24/)
+  await expect(page.locator('.net-bar')).toContainText('3 networks in')
+  await expect(page.locator('.quick-nets tr[data-list-row] td:first-child')).toContainText(['10.30.0.0/24', '10.20.0.0/24'])
+  await expect(page.locator('.quick-nets tr[data-list-row]').first().locator('[data-state]')).toHaveAttribute('data-state', 'crit')
+  await page.locator('.quick-nets tr[data-list-row]').first().click()
+  await expect(page.locator('.group-details')).toContainText('5 addresses')
+  await expect(page.locator('.group-details a[data-item-link=network]')).toHaveAttribute('href', /#dossier\?kind=network&q=10\.30\.0\.0%2F24/)
   // No tiles, no Arrange panels and no side panel on the first screen.
   for (const below of ['.kpi-strip', '[data-layout-arrange]', '.ev-detail']) await expect(page.locator(below).first()).not.toBeInViewport()
   await expect(page.getByRole('link', {name:/Show unused networks/})).toBeVisible()
-  await page.getByRole('button',{name:/^Actions for/}).first().click()
-  await page.getByRole('menuitem',{name:'Reserve next free'}).click()
+  await page.locator('.group-details').getByRole('button',{name:'Reserve an IP'}).click()
   await expect(page.locator('.inline-change h3')).toHaveText(/^Reserve next free in 10\.30\.0\.0\/24/)
   await page.getByRole('button',{name:'Cancel'}).click()
   await expect(page.locator('#calm-time')).toContainText('Updated')
@@ -122,7 +121,7 @@ test.describe('in the short view', () => {
   test('Addresses has no tiles, no Arrange panels and no side panel, and one list of networks', async ({ page }) => {
     await installBaselineWorld(page)
     await page.goto('/#network')
-    await expect(page.locator('.quick-nets tbody tr')).toHaveCount(3)
+    await expect(page.locator('.quick-nets tr[data-list-row]')).toHaveCount(2)
     await expect(page.locator('.kpi-strip, [data-layout-arrange]')).toHaveCount(0)
     await expect(page.locator('.ev-detail')).toHaveCount(0)
     await expect(page.getByRole('tab')).toHaveText([/^Networks/, /^Leases/, /^IP spaces/])
@@ -167,8 +166,8 @@ test('Look-only accounts cannot start either inline change', async ({ page }) =>
   await page.goto('/#dns')
   await expect(page.locator('.quick-zones').getByRole('button', { name: 'Add record' }).first()).toBeDisabled()
   await page.goto('/#network')
-  await page.getByRole('button',{name:/^Actions for/}).first().click()
-  await expect(page.getByRole('menuitem',{name:/Reserve next free/})).toHaveAttribute('aria-disabled','true')
+  await page.locator('.quick-nets tr[data-list-row]').first().click()
+  await expect(page.locator('.group-details').getByRole('button',{name:'Reserve an IP'})).toBeDisabled()
 })
 
 for (const where of ['network', 'dns']) test(`A ${where} refresh that fails after a good preview stops the open form too`, async ({ page }) => {
@@ -186,8 +185,8 @@ for (const where of ['network', 'dns']) test(`A ${where} refresh that fails afte
   const panel = page.locator('.inline-change')
   let send
   if (where === 'network') {
-    await page.getByRole('button',{name:/^Actions for/}).first().click()
-    await page.getByRole('menuitem',{name:'Reserve next free'}).click()
+    await page.locator('.quick-nets tr[data-list-row]').first().click()
+    await page.locator('.group-details').getByRole('button',{name:'Reserve an IP'}).click()
     await expect(panel).toContainText('10.30.0.250 offered')
     send = panel.getByRole('button',{name:'Reserve',exact:true})
   } else {
@@ -209,7 +208,7 @@ for (const where of ['network', 'dns']) test(`A ${where} refresh that fails afte
   expect(previews).toBeGreaterThan(before)
 })
 
-test('Tiny networks with free addresses can be shown, each with Reserve next free in its menu', async ({ page }) => {
+test('Tiny networks with free addresses can be shown, each with Reserve in its details', async ({ page }) => {
   await installBaselineWorld(page)
   await page.route('**/api/vault/write-target*', r => r.fulfill({json:{known:true,writable:true,tenant:'baseline-tenant/-'}}))
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
@@ -217,33 +216,31 @@ test('Tiny networks with free addresses can be shown, each with Reserve next fre
   const tiny = { id:'ipam/subnet/baseline-tiny', addr:'10.40.0.0', cidr:29, name:'baseline-net-tiny', site:'other-site', total:8, used:4, util:50 }
   await page.route('**/api/data*', r => r.fulfill({json:{...data, subnets:[...data.subnets, tiny], _totals:{...data._totals, subnets:4}}}))
   await page.goto('/#network')
-  const firsts = page.locator('.quick-nets tbody tr td:first-child')
-  await expect(firsts).toHaveCount(3)
-  // UX round 1, item 14: the count says the list leaves some out, so it does not
-  // read as a different total from Overview's (round 4: "3 matching · 4 total").
-  await expect(page.locator('.net-bar')).toContainText('3 matching · 4 total')
+  await page.getByLabel('Filter networks').fill('10.')
+  const firsts = page.locator('.quick-nets tr[data-list-row] td:first-child strong')
+  await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(3)
+  await expect(page.locator('.net-bar')).toContainText('3 networks in')
   await page.getByRole('button',{name:'Show tiny networks (1)'}).click()
-  await expect(firsts).toHaveCount(4)
+  await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(4)
   await expect(page.locator('.net-bar > span').first()).toHaveText(/^4 networks/)
-  const row = page.locator('.quick-nets tbody tr', {hasText:'10.40.0.0/29'})
-  await expect(row).toContainText(/\d+ free/)
-  await row.getByRole('button',{name:/^Actions for/}).click()
-  await expect(page.getByRole('menuitem',{name:'Reserve next free'})).not.toHaveAttribute('aria-disabled','true')
-  await page.keyboard.press('Escape')
+  const row = page.locator('.quick-nets tr[data-list-row]', {hasText:'10.40.0.0/29'})
+  await row.click()
+  await expect(page.locator('.group-details')).toContainText('4 addresses')
+  await expect(page.locator('.group-details').getByRole('button',{name:'Reserve an IP'})).toBeEnabled()
   await page.getByRole('button',{name:'Hide tiny networks'}).click()
-  await expect(firsts).toHaveCount(3)
+  await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(3)
 })
 
 test.describe('old links in the short view', () => {
   test('#network?site=…&subnet=… filters the one list, without moving the page', async ({ page }) => {
     await installBaselineWorld(page)
     await page.goto('/#network?site=baseline-site&subnet=10.20')
-    await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.20.0.0/24'])
+    await expect(page.locator('.quick-nets tr[data-list-row] td:first-child')).toContainText(['10.20.0.0/24'])
     await expect(page.getByLabel('Filter networks')).toHaveValue('10.20')
-    await expect(page.getByLabel('Filter by site or cloud')).toHaveValue('site:baseline-site')
+    await expect(page.locator('.quick-nets')).toContainText('Site: baseline-site')
     await expect(page.getByRole('tab', {name:/^Networks/})).toHaveAttribute('aria-selected', 'true')
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
     await page.goto('/#network?subnet=10.10')
-    await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.10.0.0/24'])
+    await expect(page.locator('.quick-nets tr[data-list-row] td:first-child')).toContainText(['10.10.0.0/24'])
   })
 })

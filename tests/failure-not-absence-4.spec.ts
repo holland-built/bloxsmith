@@ -424,17 +424,22 @@ test.describe('Network → exhaustion table (subnet with util:null)', () => {
     await page.goto('/#network');
 
     const list = page.locator('[data-panel-id="network-exhaustion"]');
-    const unmeasured = list.locator('tbody tr', { hasText: '10.9.0.0' });
-    // Use, Used and Free.
-    for (const n of [3, 4, 5]) await expect(unmeasured.locator('td').nth(n)).toHaveText('Not known');
+    await list.getByLabel('Filter networks').fill('10.9.');
+    const unmeasured = list.locator('tr[data-list-row]', { hasText: '10.9.0.0' });
+    await expect(unmeasured).toContainText('Not known');
+    await unmeasured.click();
+    const details = list.locator('.group-details');
+    await expect(details).toContainText(/Not known.*Not known/s);
+    await expect(details).not.toContainText(/0%|0 free/);
     await expect(unmeasured.locator('.net-use-bar')).toHaveCount(0);
     await expect(unmeasured).not.toContainText(/0%|0 free/);
 
     // The measured row proves the words are not simply painted on every row: a
     // subnet that WAS measured still gets its real number and grade.
-    const measured = list.locator('tbody tr', { hasText: '10.9.1.0' });
+    const measured = list.locator('tr[data-list-row]', { hasText: '10.9.1.0' }).first();
     await expect(measured).toContainText('50%');
-    await expect(measured.locator('td').nth(5)).toHaveText('128 free');
+    await measured.click();
+    await expect(details).toContainText('128 addresses');
     await expect(measured.locator('[data-state]')).toHaveAttribute('data-state', 'ok');
   });
 });

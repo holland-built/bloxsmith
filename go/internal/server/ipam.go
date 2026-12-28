@@ -493,7 +493,7 @@ func (d *Deps) ipamSubnets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.json(w, r, 200, map[string]any{
-		"subnets": pick(subnets, "id", "address", "cidr", "name", "utilization"),
+		"subnets": pick(subnets, "id", "address", "cidr", "name", "utilization", "space", "parent", "tags"),
 	})
 }
 

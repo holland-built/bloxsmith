@@ -1019,6 +1019,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     // Not required: an item page or an address asks these, the baseline
     // hostname search does not.
     { method: 'GET', path: '/api/item/network', body: ITEM_NETWORK },
+    { method: 'GET', path: '/api/ipam/addresses', body: { addresses: [{ address: '10.30.0.4', state: 'used', name: 'baseline-host' }], truncated: false } },
     { method: 'GET', path: '/api/item/space', body: ITEM_SPACE },
     { method: 'GET', path: '/api/item/zone', body: ITEM_ZONE },
     { method: 'GET', path: '/api/item/site', body: ITEM_SITE },

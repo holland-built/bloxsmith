@@ -1,0 +1,33 @@
+.group-list { font-size:var(--text-body); line-height:22px }
+.group-list .group-bar { display:flex; align-items:center; gap:12px; margin-bottom:12px }
+.group-list .group-bar input { width:300px; height:38px; color:inherit }
+.group-bar label { display:flex; align-items:center; padding-left:13px; background:var(--color-card); color:var(--color-txt); border:1px solid var(--color-field-border); border-radius:10px; white-space:nowrap }
+.group-bar label select { border:0; width:auto; padding-left:5px; height:36px; font-weight:600 }
+.group-list .group-bar > span { margin-left:auto; margin-right:0; color:var(--color-muted); text-align:right }
+.group-body { display:flex; gap:16px; align-items:start }
+.group-body > div { min-width:0; flex:1 }
+.group-body > div > table, .group-details { border:1px solid var(--color-card-border); border-radius:12px; background:var(--color-card); overflow-wrap:anywhere }
+.group-body > div > table { border-spacing:0; border-collapse:separate; width:100%; text-align:left; font-variant-numeric:tabular-nums }
+.group-list :is(td, th) { padding:9px 14px; text-align:left; vertical-align:middle }
+.group-list th, .group-list tfoot { color:var(--color-muted); font-size:var(--text-copy) }
+.group-list th { font-weight:600; padding-block:10px }
+.group-list td { border-top:1px solid var(--color-card-border) }
+.group-list tr > :nth-child(2):not(:last-child) { width:1%; text-align:right; white-space:nowrap; color:var(--color-muted) }
+.group-list tr > :last-child:not(:first-child) { width:32%; white-space:nowrap }
+.group-list button:not(:disabled), .group-list tr[data-list-row] { cursor:pointer }
+.group-list td button, .group-list tfoot a { text-align:left; color:var(--color-link); font-weight:600 }
+.group-list tr:not([data-list-row]) td button[aria-expanded] { color:inherit }
+.group-list tr:not([data-list-row]) td button[aria-expanded] > span:first-child { display:inline-block; width:18px; color:var(--color-muted) }
+.group-list td button .text-muted { font-weight:400 }
+.group-list tr[data-list-row]:hover { background:var(--color-fill-quiet) }
+.group-list tr[aria-current] { background:color-mix(in srgb,var(--color-link) 8%,transparent) }
+.group-list :focus-visible { outline:2px solid var(--color-link); outline-offset:2px }
+.group-details { box-sizing:border-box; width:34.5%; position:sticky; top:80px; max-height:calc(100vh - 104px); overflow:auto; padding:18px }
+.group-close { float:right; color:var(--color-link); font-size:var(--text-copy) }
+.group-details > h3 { font-size:var(--text-title); line-height:24px; font-weight:600 }
+.group-details dl { display:grid; grid-template-columns:33% minmax(0,1fr); gap:8px 10px; margin:16px 0 8px }
+.group-details dt { color:var(--color-muted) }
+.group-details > a { color:var(--color-link); font-weight:600 }
+@media (pointer:coarse) {
+  .group-list .group-bar input, .group-list select, .group-list th button, .group-list p a, .group-list p button { display:inline-flex; align-items:center; min-height:44px }
+}

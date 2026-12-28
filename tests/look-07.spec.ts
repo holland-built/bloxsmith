@@ -356,7 +356,9 @@ for (const writable of [true, false]) test(`looking sends no change, and Reserve
 
 test('a site name has its own menu, by pointer and by keyboard: Open and Copy', async ({ page }) => {
   await page.goto('/#network');
-  const link = page.locator('.quick-nets tbody tr').filter({ hasText: '10.10.0.0/24' }).locator('a[data-item-link="site"]');
+  await page.getByLabel('Filter networks').fill('10.10');
+  await page.locator('.quick-nets tr[data-list-row]').click();
+  const link = page.locator('.quick-nets .group-details').locator('a[data-item-link="site"]');
   await link.click({ button: 'right' });
   const items = page.getByRole('menu').getByRole('menuitem');
   await expect(items).toHaveText(['Open', 'Copy']);

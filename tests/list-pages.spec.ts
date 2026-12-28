@@ -26,7 +26,6 @@ async function world(page: Page) {
 
 // DNS keeps its failed lookups under the zones, which is what its page is longer by.
 const LISTS: { name: string; hash: string; list: string; row: string; filter: string; first: string; last: string; what: string; size?: number; under?: number }[] = [
-  { name: 'Addresses', hash: '#network', list: '[data-panel-id="network-exhaustion"]', row: 'tr[data-list-row]', filter: 'Filter networks', first: '10.100.0.0/24', last: '10.102.119.0/24', what: 'networks', size: 10 },
   { name: 'DNS', hash: '#dns', list: '[data-panel-id="dns-zones"]', row: 'tr[data-list-row]', filter: 'Filter zones', first: 'zone-000.example', last: 'zone-619.example', what: 'zones', under: 1.8 },
   { name: 'Security', hash: '#security', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
   { name: "Security from Overview's Open events", hash: '#security?severity=high', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
@@ -81,3 +80,36 @@ for (const { name, hash, list: at, row, filter, first, last, what, size = 12, un
     await expect(range(list)).toHaveText(`1 to ${size} of ${MANY} ${what}`);
   });
 }
+
+test('Networks searches all 5,000 rows, including collapsed groups, without paging', async ({ page }) => {
+  await world(page);
+  const large = Array.from({ length: 5000 }, (_, i) => ({
+    ...subnets[0], id: 'ipam/subnet/large-' + i, name: 'office-' + i,
+    addr: '10.' + Math.floor(i / 250) + '.' + i % 250 + '.0', used: i < 2 ? 500 : 490, util: i < 2 ? 50 : 49,
+  }));
+  const base = dataPayload();
+  await page.route('**/api/data*', r => r.fulfill({ json: {
+    ...base, subnets: large, _totals: { ...base._totals, subnets: large.length, subnetsWarn: 0, degraded: false },
+  } }));
+  await page.goto('/#network');
+  const list = page.locator('.quick-nets');
+  const rows = list.locator('tr[data-list-row]');
+  await expect(rows).toHaveCount(2, { timeout: 20_000 });
+  await expect(list.getByRole('button', { name: /Needs a look/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(list.getByRole('button', { name: /^(Next|Previous)$/ })).toHaveCount(0);
+  const filter = list.getByLabel('Filter networks');
+  await filter.fill('office-4999');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('10.19.249.0/24');
+  await page.reload();
+  await expect(filter).toHaveValue('office-4999');
+  await expect(rows).toHaveCount(1);
+  await filter.fill('office-');
+  await expect(list.getByRole('button', { name: 'Show 25 more' }).first()).toBeVisible();
+  await expect(list.locator('.net-bar')).toContainText('5,000');
+  expect(await rows.count()).toBeLessThanOrEqual(202);
+  await list.getByRole('button', { name: 'Show 25 more' }).first().click();
+  await expect(rows).toHaveCount(227);
+  await filter.fill('');
+  await expect(rows).toHaveCount(2);
+});

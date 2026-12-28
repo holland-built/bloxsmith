@@ -156,8 +156,9 @@ test('addresses sort by their numbers when the Network heading is clicked', asyn
   await page.goto('/#network');
 
   const table = page.locator('[data-panel-id="network-exhaustion"]');
-  await expect(table.locator('tbody tr')).toHaveCount(4, { timeout: 20_000 });
-  const firstColumn = async () => (await table.locator('tbody tr td:first-child > a').allInnerTexts()).map((t) => t.trim().split('/')[0]);
+  await table.getByLabel('Filter networks').fill('10.1.2.');
+  await expect(table.locator('tr[data-list-row]')).toHaveCount(4, { timeout: 20_000 });
+  const firstColumn = async () => (await table.locator('tr[data-list-row] td:first-child button strong').allInnerTexts()).map((t) => t.trim().split('/')[0]);
   expect(await firstColumn()).toEqual(['10.1.2.9', '10.1.2.20', '10.1.2.10', '10.1.2.100']);
   await table.getByRole('columnheader', { name: 'Network', exact: true }).getByRole('button').click();
   const order = await firstColumn();

@@ -27,7 +27,8 @@ function itemRequests(page: import('@playwright/test').Page) {
 test('a network name opens the network page, read by its id', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#network');
-  await page.locator('[data-panel-id="network-exhaustion"]').getByRole('link', { name: '10.30.0.0/24', exact: true }).click();
+  await page.locator('.quick-nets tr[data-list-row]', { hasText: '10.30.0.0/24' }).click();
+  await page.locator('.group-details a[data-item-link=network]').click();
 
   await expect(page).toHaveURL(/#dossier\?kind=network&q=10\.30\.0\.0%2F24(?:&space=Baseline\+Space)?&id=ipam%2Fsubnet%2Fbaseline-3/);
   const item = page.locator('[data-item-page="network"]');
@@ -97,7 +98,9 @@ test('an address opens its search page with what IPAM holds for it', async ({ pa
 test('a site name opens the site page listing its networks, each with its link', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#network');
-  const link = page.locator('.quick-nets tbody tr').filter({ hasText: '10.10.0.0/24' }).getByRole('link', { name: 'baseline-site', exact: true });
+  await page.getByLabel('Filter networks').fill('10.10');
+  await page.locator('.quick-nets tr[data-list-row]').click();
+  const link = page.locator('.quick-nets .group-details').getByRole('link', { name: 'baseline-site', exact: true });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', '#dossier?kind=site&q=baseline-site');
   await link.click();
