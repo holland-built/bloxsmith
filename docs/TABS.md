@@ -6,7 +6,7 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 
 | Page | Where to look |
 |---|---|
-| Overview | Review problems at the top or expand Morning review. |
+| Overview | Review problems at the top or expand Details and Morning review. |
 | DNS | Add a record from its zone's row. Edit or delete a record from its own page (search for it). |
 | Addresses | Reserve an IP or return one from its network's row. |
 | History | Switch between History, Made in Bloxsmith, Deleted and Audit log. |
@@ -63,15 +63,13 @@ Bloxsmith checks where a change came from before accepting it.
 
 | Page | What it can change |
 |---|---|
-| Overview | Look only |
-| Morning review | Look only |
+| Overview | Change a suggested action’s status |
 | Ask AI | Changes your Infoblox |
 | Networks | Changes your Infoblox |
 | DNS | Changes your Infoblox |
 | Devices | Manage or unmanage devices |
 | Servers | Look only |
 | Security | Changes your Infoblox |
-| Incidents | Changes your Infoblox |
 | Risky names | Edit the local never-add list |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
@@ -99,25 +97,26 @@ What it can change: Look only. You can save charts in Bloxsmith.
 1. Open More and choose Reports. It opens on Monthly report.
 2. Choose Setup check, Coverage gaps or Charts for the others. Grid health appears when enabled for this account.
 
+<a id="daily-report"></a>
+<a id="morning-review"></a>
+<a id="incidents"></a>
+
 ## Overview
 
 What it is for: See what needs attention across your network.
 When to use it: Start here when you open Bloxsmith.
-What it can change: Look only. The links open the page with more detail.
+What it can change: Changes your Infoblox. You can update a suggested action’s status after reviewing the change.
 
 ### How do I find what needs attention?
 
-1. Read the first five issues. Outages come first, then security events, full networks and warnings.
-2. Open a named item or expand a summary to see what Infoblox reported.
-3. Choose a person under Last 5 changes to see their work in History.
-
-Each line shows how long it has lasted. "Since" is a start time Infoblox gave. "First seen" is when Bloxsmith first noticed, so the problem may be older. Offline servers share one line, which shows the longest. It says "longest known" when Infoblox gave no start time for one of them. The security line gives the time of its oldest event, not a length, because separate events are not one long problem. It adds "or earlier" when only the newest events could be read. Not known means Infoblox gave no time for an offline server. Another line with no time means nobody recorded one.
+1. Check New since yesterday for up to five problems first seen in the last 24 hours. Bloxsmith needs a day of history before it can tell which problems are new.
+2. In Needs a look, open a row to see what it affects and how long it has lasted. Critical problems come first. A first-seen time tells you when Bloxsmith noticed the problem. It may have started earlier.
+3. Choose Mark as seen to move a reviewed problem to the seen list. You can expand that list to mark it as unseen.
+4. Open Details and choose a person under Latest changes to see their work in History.
 
 Open Charts for trends or Details for licenses, service checks and the source of the readings. Bloxsmith remembers each choice in this browser.
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
-
-Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
@@ -139,25 +138,27 @@ License use shows tokens used per pool from the latest readings in the last 7 da
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 <!-- panel-sources:end -->
 
-<a id="daily-report"></a>
+### How do I work through incidents?
 
-## Morning review
+1. Expand Details and open All findings.
+2. Filter by severity or category, or search for a problem.
+3. Mark a finding as Seen after you review it.
 
-What it is for: See the issues to review today.
-When to use it: Use it for your morning check.
-What it can change: Look only. It shows the latest network and security readings.
+Seen marks stay in this browser for 14 days. They do not close an action in Infoblox.
+
+Under Details, Suggested actions lists Infoblox actions, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
 
 ### How do I do a morning check?
 
-1. Read the first line. It says what was found, and what could not be checked.
+1. Open Details, expand Morning review and read the first line. It says what was found, and what could not be checked.
 2. Read what is new since yesterday.
 3. Open a count under Open Issues.
 4. Review the networks with the fewest free addresses. Press Used % to put the fullest first.
 5. Check servers and DNS zones that need attention.
 
-The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
+The counts follow the same rules as Overview. Overview checks services, incidents and licenses separately. The morning report compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
 
-Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the fewest free addresses. The page normally refreshes every 30 seconds.
+Security, last hour shows the last hour of threat events. A count may cover a sample. The note says how many events were read. Small, nearly full network links are left out of Networks with the fewest free addresses. The page normally refreshes every 30 seconds.
 
 <a id="network"></a>
 
@@ -289,24 +290,6 @@ Lookalike Domains finds names pretending to be yours. Set your own domain by cli
 Axur is a separate service with its own subscription. Add its key through Settings > Integrations > Axur (brand protection). The saved key belongs to this Bloxsmith installation, so switching Infoblox accounts does not change it. Suppliers are ordered by exposed credentials. Types affected counts kinds of problem, not individual problems.
 
 The exposure panels show devices and names reachable from the internet. Unknown counts stay unknown.
-
-## Incidents
-
-What it is for: Review incidents and suggested actions.
-When to use it: Use it to decide what needs attention next.
-What it can change: Changes your Infoblox. Changing the status updates an action in Infoblox.
-
-### How do I work through incidents?
-
-1. Pick a severity or category to narrow the list.
-2. Open an incident to read its details.
-3. Mark it Seen when you have reviewed it.
-
-A filter says how many open incidents it hides. Show all brings them back. When only the first incidents were loaded, the number counts those. A dash for a severity means a check could not finish, so the count is not known.
-
-Seen is saved in this browser for 14 days. It does not close an action in Infoblox.
-
-Suggested actions lists Infoblox actions, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
 
 <a id="what-changed"></a>
 

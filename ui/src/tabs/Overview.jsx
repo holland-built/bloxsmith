@@ -12,7 +12,10 @@ import { DataTable } from '../components/DataTable.jsx'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import AlsoToday from './overview/AlsoToday.jsx'
-import Briefing from './overview/Briefing.jsx'
+import { useProblemList } from './overview/useProblemList.js'
+import Problems, { Findings } from './overview/Problems.jsx'
+import NewSinceYesterday from './overview/NewSinceYesterday.jsx'
+import Recent from './overview/Recent.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
@@ -59,14 +62,15 @@ const n0 = (v) => (typeof v === 'number' ? v.toLocaleString() : '—')
 const seenDay = (t) => new Date(t * 1000).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
 const TONE_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note' }
 
-const Incidents = lazy(() => import('./Incidents.jsx'))
-const Daily = lazy(() => import('./Daily.jsx'))
+const SuggestedActions = lazy(() => import('./SuggestedActions.jsx'))
+const MorningReport = lazy(() => import('./overview/MorningReport.jsx'))
 
 export default function Overview({ onOpenSettings }) {
-  const [, repeat] = usePageRequest()
+  const [params, repeat] = usePageRequest()
   const destination = location.hash.split('?')[0]
   const morning = destination === '#daily'
   const incidents = destination === '#incidents'
+  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   const watches = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
   const pending = watches.data?.proposals?.length
   const licenses = useApi('/api/csp/license-alerts', { firstRows: true, poll: 30000 })
@@ -101,44 +105,51 @@ export default function Overview({ onOpenSettings }) {
   const offline = board.inventory.hosts.filter(h => statusBucket(h.status) === 'offline')
   const list = overviewList({ board, services, licenses, summary, others: otherPageReads(elsewhere),
     extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data, offline }) })
+  const problems = useProblemList(list, inc)
   const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
     ? 'licenses not checked'
     : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
   return (
     <div className="ov-calm">
-      <Briefing key={incidents ? 'incidents' : 'briefing'} board={board} list={list}
-        incidentDetails={incidents && <Suspense fallback={<Skeleton h={220} />}>
-          <Incidents incApi={inc} />
-        </Suspense>} />
-      {pending > 0 && <a className="text-link underline" href="#security?tab=suggestions">Website suggestions · {pending} {pending === 1 ? 'list' : 'lists'} to review</a>}
-      <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint={list.count ? `${list.count.toLocaleString()} ${list.count === 1 ? 'thing' : 'things'} to look at` : 'New problems, capacity and security'} initiallyOpen={morning}>
-        <Suspense fallback={<Skeleton h={220} />}>
-          <Daily onOpenSettings={onOpenSettings} data={data} sec={sec} list={list} />
-        </Suspense>
-      </Fold>
+      <NewSinceYesterday board={board} list={list} audit={audit} />
+      <Problems board={board} list={problems} />
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">
         <Rest board={board} dns={dns} health={health} threats={threats} />
       </Fold>
-      <Fold title="Details" hint={[summary.checked, ...summary.missing.map(name => name + ' not checked'), licenseHint].filter(Boolean).join(', ')}>
-        <Details board={board} services={services} licenses={licenses} />
+      <Fold title="Details" request={morning || incidents ? destination + repeat + (params.action || '') : null} hint={[summary.checked, ...summary.missing.map(name => name + ' not checked'), licenseHint].filter(Boolean).join(', ')}>
+        <Suspense fallback={<Skeleton h={120} />}>
+          <SuggestedActions />
+        </Suspense>
+        <Findings key={incidents ? 'incidents' + repeat : 'findings'} list={problems} inc={inc} />
+        {pending > 0 && <a className="text-link underline" href="#security?tab=suggestions">Website suggestions · {pending} {pending === 1 ? 'list' : 'lists'} to review</a>}
+        <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint={list.count ? `${list.count.toLocaleString()} ${list.count === 1 ? 'thing' : 'things'} to look at` : 'New problems, capacity and security'} initiallyOpen={morning}>
+          <Suspense fallback={<Skeleton h={220} />}>
+            <MorningReport key={problems.scope} onOpenSettings={onOpenSettings} data={data} sec={sec} list={list} />
+          </Suspense>
+        </Fold>
+        <Recent />
+        <Details audit={audit} board={board} services={services} licenses={licenses} />
       </Fold>
     </div>
   )
 }
 
-function Fold({ title, hint, initiallyOpen, children }) {
+function Fold({ title, hint, initiallyOpen, request, children }) {
   // Morning review opens only on request. Charts and Details remember their state.
   const ref = useRef(null)
   useEffect(() => {
-    if (!initiallyOpen) return
+    if (!initiallyOpen && !request) return
+    setOpen(true)
+    if (request?.startsWith('#daily')) return
     const frame = requestAnimationFrame(() => {
       ref.current?.focus()
       ref.current?.scrollIntoView({ block: 'center' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [initiallyOpen])
+  }, [initiallyOpen, request])
   const key = 'overview.' + title
   const [open, setOpen] = useState(() => {
+    if (request) return true
     if (initiallyOpen !== undefined) return initiallyOpen
     try { return localStorage.getItem(key) === 'open' } catch { return false }
   })
@@ -154,8 +165,7 @@ function Fold({ title, hint, initiallyOpen, children }) {
   </details>
 }
 
-function Details({ board, services, licenses }) {
-  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+function Details({ audit, board, services, licenses }) {
   const failed = board.sources.filter(s => ['failed','partial','stale'].includes(s.state))
   const aged = securityWords({ services, security: { readAt: board.security?.readAtRef?.current, stale: board.security?.stale } })
   const [retried, setRetried] = useState(null)

@@ -24,8 +24,7 @@ async function world(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/#overview');
-  await expect(page.locator('.ov-fold summary')).toHaveCount(3);
-  await expect(page.locator('.ov-fold', { hasText: /^Morning review/ })).not.toHaveAttribute('open');
+  await expect(page.locator('.ov-calm > .ov-fold > summary')).toHaveCount(2);
   for (const summary of await folds(page).all()) await summary.click();
   await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need', SLOW);
   await expect(rows(page).first()).toBeVisible(SLOW);
@@ -149,7 +148,7 @@ for (const initiallyOpen of [false, true]) test.describe(!initiallyOpen ? 'opene
 test('Charts and Details remember independent choices across reloads', async ({ page }) => {
   await world(page); await views(page);
   await page.goto('/#overview');
-  await expect(page.locator('.ov-fold summary')).toHaveCount(3);
+  await expect(page.locator('.ov-calm > .ov-fold > summary')).toHaveCount(2);
   await expect(page.locator('[data-panel-id]')).toHaveCount(0);
   await fold(page).click();
   await expect(panel(page, 'dns-hero')).toBeVisible();

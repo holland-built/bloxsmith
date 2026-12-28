@@ -58,7 +58,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SRC = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const SCAN_DIRS = ['tabs', 'components']
+const SCAN_DIRS = ['tabs', 'tabs/overview', 'components']
 
 // ---------------------------------------------------------------------------
 // DECLARED CAPS. One entry per table that legitimately cuts its rows upstream.
@@ -68,7 +68,7 @@ const SCAN_DIRS = ['tabs', 'components']
 // screen. Add an entry only after checking the panel actually renders one.
 const DECLARED_CAPS = [
   {
-    file: 'tabs/Daily.jsx',
+    file: 'tabs/overview/MorningReport.jsx',
     fn: 'TopCapacityRisks',
     why: 'A ranking of ten, and the panel says "top 10" beside its title. Every network is in the list on Addresses.',
     // The scanner blanks the words themselves; tests/ux-round5b.spec.ts reads them on the page.

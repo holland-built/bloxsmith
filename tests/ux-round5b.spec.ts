@@ -168,18 +168,20 @@ test('2: a failing device sync shows before the fold, and the grouped zones stay
   await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', truncated: false, connectors: [{ id: 'c1', name: 'Lab sync', state: 'failing' }, { id: 'c2', name: 'Branch sync', state: 'failing' }] }));
   await page.goto('/#overview');
   const syncs = page.locator('[data-problem="device-syncs"]');
-  await expect(syncs).toContainText('2 device syncs failing', { timeout: 20_000 });
-  const group = page.locator('[data-group] .ov-group');
-  await expect(group.locator('li')).toHaveCount(10);
-  const lefts = await group.locator('li').evaluateAll((all) => new Set(all.map((li) => Math.round(li.getBoundingClientRect().left))).size);
-  expect(lefts).toBe(2);
+  await expect(syncs).toContainText('2 connections', { timeout: 20_000 });
+  await expect(syncs).toContainText('Device syncs are failing');
+  const group = page.locator('[data-problem="zones:High Neg-TTL"]');
+  await group.locator('th button').click();
+  await expect(group.locator('li')).toHaveCount(3);
+  await group.getByRole('button', { name: 'and 7 more' }).click();
+  await expect(group.locator('li a')).toHaveCount(10);
 });
 
 test('2: a partly working sync is listed, never All clear', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', truncated: false, connectors: [{ id: 'c1', name: 'Lab sync', state: 'partial' }] }));
   await page.goto('/#overview');
-  await expect(page.locator('[data-problem="device-syncs"]')).toContainText('1 device sync partly working', { timeout: 20_000 });
+  await expect(page.locator('[data-problem="device-syncs"]')).toContainText('Device sync is partly working', { timeout: 20_000 });
 });
 
 // ---- Security, Requests ----

@@ -9,9 +9,9 @@ test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 const main = (page: Page) => page.locator('main');
-const table = (page: Page) => page.getByRole('region', { name: 'Needs attention' });
+const table = (page: Page) => page.getByRole('region', { name: 'Needs a look' });
 const row = (page: Page, key: string) => table(page).locator(`[data-problem*="${key}"]`);
-const more = (page: Page) => table(page).locator('.ov-more');
+const expand = (page: Page, key: string) => row(page, key).locator('th button').click();
 const failed = (page: Page, id: string) => page.locator(`[data-failed-source="${id}"]`);
 const status = (page: Page) => page.locator('[data-verdict]');
 const beside = (page: Page) => page.locator('[data-beside]');
@@ -28,7 +28,6 @@ const QUIET = { availability: 'ok', complete: true, total: 0, counts: { critical
 async function open(page: Page) {
   await page.goto('/#overview');
   await expect(status(page)).toHaveAttribute('data-verdict', /^(need|unsure|clear)$/, SLOW);
-  if (await more(page).count()) await more(page).click();
 }
 const requests = (page: Page) => {
   const sent: string[] = [];
@@ -67,7 +66,7 @@ test.describe('with the section closed', () => {
     await page.route('**/api/data', (r) => json(r, data));
     await page.clock.install({ time: FIXED_NOW });
     const sent = requests(page);
-    const own = () => sent.filter((s) => /dns-analytics|csp-audit-count|\/views/.test(s)).length;
+    const own = () => sent.filter((s) => /dns-analytics|csp-audit(?!-count)|\/views/.test(s)).length;
     await open(page);
     await page.waitForLoadState('networkidle');
     await page.clock.runFor(1_000);
@@ -76,8 +75,7 @@ test.describe('with the section closed', () => {
     await expect(section(page).locator('..')).not.toHaveAttribute('open');
     await expect(page.locator('[data-panel-id]')).toHaveCount(0);
     const before = sent.length;
-    await more(page).click();
-    await more(page).click();
+    await table(page).locator('th button').first().dblclick();
     expect(sent.slice(before)).toEqual([]);
     await section(page).click();
     await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible();
@@ -87,7 +85,7 @@ test.describe('with the section closed', () => {
     await expect(page.locator('[data-panel-id]')).toHaveCount(0);
     const details = page.locator('.ov-fold > summary').last();
     await details.click();
-    await expect.poll(() => sent.some(s => s.includes('csp-audit-count'))).toBe(true);
+    await expect.poll(() => sent.some(s => /csp-audit(?!-count)/.test(s))).toBe(true);
     await page.waitForLoadState('networkidle');
     await details.click();
     await expect(page.locator('[data-panel-id]')).toHaveCount(0);
@@ -127,25 +125,30 @@ test('a nearly full network shows its free count, opens directly, and Back retur
   await installBaselineWorld(page);
   await page.clock.setFixedTime(LATER);
   await open(page);
+  await expand(page, NETWORK);
   await expect(row(page, NETWORK)).toContainText('10.30.0.0/24 is 98% full');
-  await expect(row(page, NETWORK)).toContainText('baseline-net-c. 5 addresses left');
-  await row(page, NETWORK).getByRole('link').click();
+  await expect(row(page, NETWORK)).toContainText('baseline-net-c');
+  await expect(row(page, NETWORK)).toContainText('5 addresses left');
+  await row(page, NETWORK).locator('a[href*="kind=network"]').click();
   await expect(page).toHaveURL(/#dossier\?.*id=ipam%2Fsubnet%2Fbaseline-3/);
   await page.goBack();
   await expect(row(page, NETWORK)).toBeVisible(SLOW);
 });
 
-test('the same network in two IP spaces is two rows, each opening its own', async ({ page }) => {
+test('the same network in two IP spaces has distinct links, each opening its own', async ({ page }) => {
   await installBaselineWorld(page);
   const data = structuredClone(dataPayload()) as any;
   data.subnets.push({ ...data.subnets[2], id: 'ipam/subnet/twin', name: 'twin-net', space: 'another-space', site: '–', used: 240, util: 94 });
   Object.assign(data._totals, { subnets: 4, subnetsCrit: 2 });
   await page.route('**/api/data', (r) => json(r, data));
   await open(page);
-  await expect(row(page, NETWORK)).toContainText('baseline-net-c');
-  const twin = row(page, 'id=ipam%2Fsubnet%2Ftwin');
-  await expect(twin).toContainText('twin-net. 14 addresses left');
-  await expect(twin.getByRole('link')).toHaveAttribute('href', /id=ipam%2Fsubnet%2Ftwin/);
+  await expand(page, 'networks-90');
+  const items = row(page, 'networks-90').locator('li');
+  await expect(items).toHaveCount(2);
+  await expect(items.filter({ hasText: 'baseline-net-c' }).locator('a')).toHaveAttribute('href', /id=ipam%2Fsubnet%2Fbaseline-3/);
+  const twin = items.filter({ hasText: 'twin-net' });
+  await expect(twin).toContainText('14 addresses left');
+  await expect(twin.locator('a')).toHaveAttribute('href', /id=ipam%2Fsubnet%2Ftwin/);
 });
 
 test('failed DNS lookups are in the list, and their link goes to Failed lookups', async ({ page }) => {
@@ -153,6 +156,7 @@ test('failed DNS lookups are in the list, and their link goes to Failed lookups'
   const metric = (value: number) => ({ metric: 'm', unit: 'percent', status: 'ok', value, hosts: [] });
   await page.route('**/api/csp/dns-health', (r) => json(r, { status: 'ok', window: 'last 24 hours', metrics: { answer_time: { ...metric(0.06), unit: 'seconds' }, success: metric(82), servfail: metric(8), nxdomain: metric(10) } }));
   await open(page);
+  await expand(page, 'dns-lookups-failed');
   await expect(row(page, 'dns-lookups-failed')).toContainText('of DNS lookups failed');
   await expect(row(page, 'dns-lookups-failed')).toContainText('8.0%');
   await row(page, 'dns-lookups-failed').locator('a[href^="#dns"]').click();
@@ -167,7 +171,8 @@ test('with few failed lookups there is no such row, and a zone to fix opens its 
   await page.route('**/api/incidents', (r) => json(r, { incidents: [{ key: 'dns-ttl-anomaly', category: 'dns-ttl-anomaly', severity: 'warn', count: 1, message: 'zone with a low TTL', first_detected_at: nowS - 90000 }], signals: [] }));
   await open(page);
   await expect(row(page, 'dns-lookups-failed')).toHaveCount(0);
-  await expect(row(page, 'kind=zone').filter({ hasText: 'other.example' }).getByRole('link')).toHaveAttribute('href', /#dossier.*kind=zone/);
+  await expand(page, 'kind=zone');
+  await expect(row(page, 'kind=zone').locator('a[href*="kind=zone"]')).toHaveAttribute('href', /#dossier.*kind=zone/);
 });
 
 test('worst first: outages before full networks, then zone reviews', async ({ page }) => {
@@ -184,11 +189,12 @@ test('worst first: outages before full networks, then zone reviews', async ({ pa
   await open(page);
   const order = await keys(page);
   const at = (k: string) => { const i = order.findIndex(id => id.includes(k)); expect(i, k + ' in ' + order).toBeGreaterThanOrEqual(0); return i; };
-  for (const down of ['svc-DHCP', 'kind=server', 'power']) expect(at(down)).toBeLessThan(at(NETWORK));
+  for (const down of ['svc-DHCP', 'kind=server', 'power']) expect(at(down)).toBeLessThan(at('kind=zone'));
   expect(at(NETWORK)).toBeLessThan(at('kind=zone'));
+  await expand(page, 'kind=server');
   await expect(row(page, 'kind=server')).toContainText('baseline-host-c');
   await expect(table(page)).not.toContainText('waiting-host');
-  await expect(status(page)).toContainText(order.length + ' things need you');
+  await expect(status(page)).toContainText(order.length + ' problems');
 });
 
 test('nothing open, all read, all fresh: it says so, and the fullest network is in the day', async ({ page }) => {
@@ -197,7 +203,7 @@ test('nothing open, all read, all fresh: it says so, and the fullest network is 
   await expect(status(page)).toContainText('All clear');
   await expect(beside(page)).toHaveCount(0);
   await expect(page.locator('[data-failed-source]')).toHaveCount(0);
-  await expect(table(page)).toHaveCount(0);
+  await expect(table(page).locator('[data-problem]')).toHaveCount(0);
   await expect(today(page, 'Fullest network')).toHaveText('10.20.0.0/24, 57% full');
   await expect(today(page, 'Not fully checked')).toHaveCount(0);
 });
@@ -288,7 +294,7 @@ test('events and the service check fail apart, each with its own line', async ({
   await page.reload();
   await expect(failed(page, 'health')).toContainText('Service health could not be read', SLOW);
   await expect(failed(page, 'security')).toHaveCount(0);
-  await expect(row(page, 'security')).toContainText('3 critical or high security events');
+  await expect(row(page, 'security')).toContainText('3 events');
 });
 
 test('a reading that fails later keeps its last good value and says how old it is', async ({ page }) => {
@@ -313,6 +319,7 @@ for (const [how, code, body] of [['refused', 403, { error: 'Forbidden' }], ['ref
     const line = failed(page, 'security');
     await expect(line).toContainText("You don't have permission to see this. Check the key in Settings.");
     await expect(line.getByRole('button')).toHaveCount(0);
+    await expand(page, NETWORK);
     await expect(row(page, NETWORK)).toContainText('5 addresses left');
     expect(writes).toEqual([]);
   });
@@ -331,22 +338,21 @@ test('Ask AI about a row opens a question that is not sent', async ({ page }) =>
 });
 
 const LONG = 'incident-at-the-northern-distribution-centre-building-fourteen-equipment-room-two-rack-nine';
-test('300 problems are all listed, and one opens and closes by keyboard with nothing cut off', async ({ page }) => {
+test('5,000 problems are paged, and one opens and closes by keyboard with nothing cut off', async ({ page }) => {
   await calm(page);
-  await page.route('**/api/incidents', (r) => json(r, { signals: [], incidents: Array.from({ length: 300 }, (_, i) =>
-    ({ key: `many-${i}`, category: `many-${i}`, severity: 'medium', count: 1, message: i === 140 ? `${LONG}-${LONG}-needle` : `problem ${i}` })) }));
+  await page.route('**/api/incidents', (r) => json(r, { signals: [], incidents: Array.from({ length: 5000 }, (_, i) =>
+    ({ key: `many-${i}`, category: `many-${i}`, severity: 'medium', count: 1, message: i === 12 ? `${LONG}-${LONG}-needle` : `problem ${i}` })) }));
   await open(page);
-  await expect(table(page).locator('[data-problem]')).toHaveCount(300);
-  await expect(status(page)).toContainText('300 things need you');
-  await expect(row(page, 'many-140')).toContainText('needle');
-  expect(await faults(page, '.ov-lines')).toEqual([]);
-  await more(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(table(page).locator('[data-problem]')).toHaveCount(5);
-  await expect(more(page)).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(table(page).locator('[data-problem]')).toHaveCount(300);
-  await expect(more(page)).toBeFocused();
+  await expect(table(page).locator('[data-problem]')).toHaveCount(12);
+  await expect(status(page)).toContainText('5,000 problems');
+  await table(page).getByRole('button', { name: 'Next' }).click();
+  const toggle = row(page, 'many-12').locator('th button');
+  await toggle.press('Enter');
+  await expect(row(page, 'many-12')).toContainText('needle');
+  expect(await faults(page, '.ov-problems')).toEqual([]);
+  await row(page, 'many-12').getByRole('link', { name: 'Ask AI' }).press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
 });
 
 test('Overview fits and reads at both widths, light and dark, with problems, all well and unread', async ({ page }) => {
@@ -359,7 +365,7 @@ test('Overview fits and reads at both widths, light and dark, with problems, all
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await installBaselineWorld(page);
   await open(page);
-  await row(page, NETWORK).getByRole('link').focus();
+  await row(page, NETWORK).locator('th button').focus();
   await expect(page.locator('[data-panel-id="overview-hosts"]')).toContainText(/\d/, SLOW);
   await look('problems');
   await page.keyboard.press('Tab');
@@ -385,6 +391,7 @@ test('an earlier copy from the server says so, and is dated nowhere as new', asy
   await expect(failed(page, 'inventory')).toContainText('Inventory could not be refreshed');
   await expect(failed(page, 'inventory')).toContainText('these numbers may be old');
   await expect(failed(page, 'inventory')).not.toContainText('Last read');
+  await expand(page, NETWORK);
   await expect(row(page, NETWORK)).toContainText('98% full');
   await expect(status(page)).toContainText('Earlier inventory');
 });
@@ -403,11 +410,11 @@ test('expired licenses need attention, future licenses and pending hosts do not'
   await page.route('**/api/csp/license-alerts', (r) => json(r, { status: 'ok', licenses: [{ name: 'DDI', expiry: '2025-11-01T00:00:00Z' }, { name: 'TD', expiry: '2027-11-01T00:00:00Z' }] }));
   await dataIs(page, (d) => { d.hosts[2].status = 'pending'; });
   await open(page);
-  await expect(status(page)).toContainText('1 thing needs you');
+  await expect(status(page)).toContainText('1 problem');
+  await expand(page, 'license-');
   await expect(row(page, 'license-')).toContainText('DDI');
   await expect(table(page)).not.toContainText('TD');
-  await row(page, 'license-').getByRole('button').click();
-  await expect(page.locator('.ov-line-detail')).toContainText('2025-11-01');
+  await expect(page.locator('.ov-problem-detail')).toContainText('2025-11-01');
 });
 
 test('a nearly full network and a full link network: the count row stays', async ({ page }) => {
@@ -418,6 +425,7 @@ test('a nearly full network and a full link network: the count row stays', async
     Object.assign(d._totals, { subnets: 3, subnetsCrit: 1, subnetsWarn: 1 });
   });
   await open(page);
+  await expand(page, 'kind=network');
   await expect(networks(page).filter({ hasText: '90% full' })).toHaveCount(1);
   await expect(status(page)).toHaveAttribute('data-verdict', 'need');
 });
@@ -426,8 +434,9 @@ test('a network drawn as 90% full that the count leaves out still needs a look',
   await calm(page);
   await dataIs(page, (d) => { d.subnets[1] = { ...d.subnets[1], cidr: 26, total: 67, used: 60, util: 90 }; });
   await open(page);
+  await expand(page, 'kind=network');
   await expect(table(page).locator('[data-problem*="kind=network"]')).toContainText('90%');
-  await expect(status(page)).toContainText('1 thing needs you');
+  await expect(status(page)).toContainText('1 problem');
 });
 
 test('with the inventory and the events unread, both are named and no service reads as clear', async ({ page }) => {
@@ -445,7 +454,7 @@ test('a service not checked is named beside a problem elsewhere', async ({ page 
   await dataIs(page, (d) => { d.hosts[2].status = 'offline'; });
   await page.route('**/api/hub/health*', (r) => json(r, [UP[0], { ...UP[1], status: 'unknown', availability: 'partial' }, UP[2]]));
   await open(page);
-  await expect(status(page)).toContainText('1 thing needs you');
+  await expect(status(page)).toContainText('1 problem');
   await expect(row(page, 'kind=server')).toBeVisible();
   await expect(beside(page)).toHaveText('DHCP not fully checked');
 });
@@ -497,15 +506,21 @@ async function refreshed(page: Page, change: (d: any) => void) {
   await read;
 }
 
-test('six nearly full networks: the five fullest have a row, and one row counts all six', async ({ page }) => {
+async function showNetworks(page: Page) {
+  await expand(page, 'networks-90');
+  await row(page, 'networks-90').getByRole('button', { name: 'and 3 more' }).click();
+}
+const networkLinks = (page: Page) => row(page, 'networks-90').locator('li a');
+const member = (page: Page, n: number) => row(page, 'networks-90').locator('a[href*="' + six(n) + '"]');
+
+test('six nearly full networks share one row and all six links', async ({ page }) => {
   await calm(page);
   await dataIs(page, sixFull([1, 2, 3, 4, 5, 6]));
   await open(page);
-  await expect(status(page)).toContainText('6 things need you');
-  await expect(networks(page)).toHaveCount(6);
-  await more(page).click();
-  await expect(networks(page)).toHaveCount(5);
-  await expect(row(page, six(6))).toHaveCount(0);
+  await expect(status(page)).toContainText('1 problem');
+  await expect(row(page, 'networks-90')).toContainText('6 networks');
+  await showNetworks(page);
+  await expect(networkLinks(page)).toHaveCount(6);
 });
 
 test('a focused link keeps focus when a refresh moves it', async ({ page }) => {
@@ -513,10 +528,11 @@ test('a focused link keeps focus when a refresh moves it', async ({ page }) => {
   await page.clock.install({ time: FIXED_NOW });
   await dataIs(page, sixFull([1, 2, 3, 4, 5, 6]));
   await open(page);
-  const link = row(page, six(1)).getByRole('link');
+  await showNetworks(page);
+  const link = member(page, 1);
   await link.focus();
   await refreshed(page, sixFull([2, 3, 1, 4, 5, 6]));
-  await expect(networks(page).first()).toContainText('six-2', SLOW);
+  await expect(networkLinks(page).first()).toContainText('10.60.2.0/24', SLOW);
   await expect(link).toBeFocused();
   await expect(link).toContainText('10.60.1.0/24');
 });
@@ -526,18 +542,19 @@ test('a network in the expanded list stays listed as the sixth while it is 90% f
   await page.clock.install({ time: FIXED_NOW });
   await dataIs(page, sixFull([1, 2, 3, 4, 5, 6]));
   await open(page);
+  await showNetworks(page);
   await refreshed(page, sixFull([1, 3, 4, 5, 6, 2]));
-  await expect(networks(page)).toHaveCount(6, SLOW);
-  await expect(row(page, six(2))).toContainText('10.60.2.0/24');
+  await expect(networkLinks(page)).toHaveCount(6, SLOW);
+  await expect(member(page, 2)).toContainText('10.60.2.0/24');
   await refreshed(page, (d) => { sixFull([1, 3, 4, 5, 6, 2])(d); Object.assign(d.subnets[5], { used: 100, util: 39 }); d._totals.subnetsCrit = 5; });
-  await expect(row(page, six(2))).toHaveCount(0, SLOW);
+  await expect(member(page, 2)).toHaveCount(0, SLOW);
 });
 
 test('a license expanded on one account is closed on another', async ({ page }) => {
   await calm(page);
   await page.route('**/api/csp/license-alerts', r => json(r, { status: 'ok', licenses: [{ id: '1', name: 'DDI', expiry: '2025-11-01' }] }));
   await open(page);
-  const license = row(page, 'license-1').getByRole('button');
+  const license = row(page, 'license-1').locator('th button');
   await license.click();
   await expect(license).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
@@ -595,7 +612,8 @@ test('an account that may only look opens the rows and their pages, and nothing 
   await page.route('**/api/vault/write-target', (r) => json(r, { known: true, tenant: 'baseline/-', label: 'Baseline', writable: false }));
   const sent = requests(page);
   await open(page);
-  await row(page, NETWORK).getByRole('link').click();
+  await expand(page, NETWORK);
+  await row(page, NETWORK).locator('a[href*="kind=network"]').click();
   await expect(page).toHaveURL(/#dossier\?/);
   await page.goBack();
   await page.locator('[data-board-row="Security"] th a[href="#security"]').click();

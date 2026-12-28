@@ -26,7 +26,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
 const inventory = {hosts:[],subnets:[],totals:{},hostsStatus:'ok',subnetsStatus:'ok'}
 
 test('Overview opens charts and details independently and only mounts open panels', () => {
-  assert.ok(source.indexOf('<Briefing') < source.indexOf('<Fold title="Charts"'))
+  assert.match(source, /<NewSinceYesterday[^]*<Problems[^]*<Fold title="Charts"/)
   assert.match(source, /<Fold title="Details"/)
   assert.match(source, /open && children/)
   assert.match(source, /localStorage.getItem/)

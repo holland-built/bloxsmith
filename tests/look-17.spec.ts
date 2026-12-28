@@ -610,7 +610,7 @@ test.describe('page tabs', () => {
     await page.goto('/#overview');
     await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
     const link = page.locator('[data-problem="dns-lookups-failed"] a[href^="#dns"]');
-    if (!await link.count()) await page.locator('.ov-more').click();
+    await page.locator('[data-problem="dns-lookups-failed"] button[aria-expanded]').first().click();
     await link.click();
     await expect(rows(failed(page)).first()).toContainText('printer.corp.example.');
     await expect(rows(failed(page)).first()).toBeInViewport();

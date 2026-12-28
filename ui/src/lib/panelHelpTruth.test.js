@@ -77,7 +77,7 @@ import { fileURLToPath } from 'node:url'
 import { PANEL_HELP } from './panelHelp.js'
 
 const SRC_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const SCAN_DIRS = ['tabs', 'components']
+const SCAN_DIRS = ['tabs', 'tabs/overview', 'components']
 
 // Comments are stripped so a comment can never stand in as evidence: several of
 // these files discuss `onClick` and `<input>` in prose, and a doc comment

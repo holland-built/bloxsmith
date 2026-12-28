@@ -42,23 +42,28 @@ const group = (page: Page) => page.locator('[data-problem="zones:High Neg-TTL"]'
 test('ten zones with one warning are one line, each zone one click away beside its view', async ({ page }) => {
   await world(page, { others: false });
   await page.goto('/#overview');
-  await expect(page.locator('[data-verdict]')).toContainText('1 thing needs you', { timeout: 20_000 });
+  await expect(page.locator('[data-verdict]')).toContainText('1 problem', { timeout: 20_000 });
   await expect(page.locator('[data-problem]')).toHaveCount(1);
-  await expect(group(page)).toContainText('10 DNS zones remember "not found" too long');
+  const toggle = group(page).locator('th button');
+  await expect(toggle).toContainText('remember "not found" too long');
+  await expect(group(page)).toContainText('10 zones');
+  await toggle.press('Enter');
   await expect(group(page)).toContainText('High negative TTL on each zone');
   await expect(group(page).getByRole('link', { name: 'Open in DNS' })).toHaveAttribute('href', '#dns?issues=1');
   const links = group(page).locator('li a');
+  await expect(links).toHaveCount(3);
+  await group(page).getByRole('button', { name: 'and 7 more' }).click();
   await expect(links).toHaveCount(10);
   for (const [i, z] of ZONES.entries()) {
-    const li = group(page).locator('li').nth(i);
-    await expect(li.locator('a')).toHaveText(z.fqdn.slice(0, -1));
-    await expect(li.locator('a')).toHaveAttribute('href', new RegExp(`kind=zone&q=zone${i}\\.example\\.test`));
-    await expect(li.locator('small')).toHaveText(z.view);
+    await expect(links.nth(i)).toHaveText(z.fqdn.slice(0, -1));
+    await expect(links.nth(i)).toHaveAttribute('href', new RegExp('kind=zone&q=zone' + i + '[.]example[.]test'));
+    await expect(group(page).locator('li small').nth(i)).toHaveText(z.view);
   }
-  // Two columns, five rows each.
-  const [a, f] = await Promise.all([links.nth(0).boundingBox(), links.nth(5).boundingBox()]);
-  expect(f!.x).toBeGreaterThan(a!.x + 100);
-  expect(Math.abs(f!.y - a!.y)).toBeLessThan(2);
+  await links.nth(3).press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.press('Enter');
+  await group(page).getByRole('button', { name: 'and 7 more' }).click();
   await links.nth(3).click();
   await expect(page).toHaveURL(/#dossier\?kind=zone&q=zone3\.example\.test/);
 });
@@ -69,11 +74,14 @@ test('past ten zones the rest are on the next page, each one click away, and a z
     { id: 'dns/auth_zone/low', fqdn: 'low.example.test.', view: 'Cloud-DNS', issues: ['TTL Too Low'] }];
   await world(page, { others: false, zones });
   await page.goto('/#overview');
-  await expect(page.locator('[data-verdict]')).toContainText('2 things need you', { timeout: 20_000 });
-  await expect(group(page)).toContainText('13 DNS zones remember "not found" too long');
+  await expect(page.locator('[data-verdict]')).toContainText('2 problems', { timeout: 20_000 });
+  await expect(group(page)).toContainText('13 zones');
+  await group(page).locator('th button').click();
+  await group(page).getByRole('button', { name: 'and 10 more' }).click();
+  await page.locator('[data-problem="zones:TTL Too Low"] th button').click();
   await expect(group(page).locator('li a')).toHaveCount(10);
   await forward(group(page), 1);
-  await expect(range(group(page))).toHaveText('11 to 13 of 13 zones');
+  await expect(range(group(page))).toHaveText('11 to 13 of 13');
   await expect(group(page).locator('li a')).toHaveCount(3);
   await expect(group(page).getByRole('link', { name: 'two.example.test' })).toHaveAttribute('href', /kind=zone&q=two\.example\.test/);
   await expect(page.locator('[data-problem="zones:TTL Too Low"] li a')).toHaveText(['two.example.test', 'low.example.test']);
@@ -94,8 +102,9 @@ test('a page Overview lists from that could not be read keeps it from saying all
 test('the side menu, the heading and Morning review give the same count', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
-  await expect(page.locator('[data-verdict]')).toContainText('4 things need you', { timeout: 20_000 });
+  await expect(page.locator('[data-verdict]')).toContainText('4 problems', { timeout: 20_000 });
   await expect(page.locator('[data-menu-count]').first()).toHaveText('4');
+  await page.locator('summary', { hasText: /^Details/ }).click();
   await expect(page.locator('.ov-fold summary', { hasText: 'Morning review' })).toContainText('4 things to look at');
   await page.goto('/#daily');
   await expect(page.locator('[data-morning-answer]')).toHaveText('4 things to look at', { timeout: 20_000 });
@@ -106,17 +115,23 @@ test('the side menu, the heading and Morning review give the same count', async 
 test('failing device syncs, high setup problems and critical threat insights each open their list', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
-  const row = (key: string) => page.locator(`[data-problem="${key}"] a.ov-line`);
-  await expect(row('insights-critical')).toContainText('1 critical threat insight', { timeout: 20_000 });
-  await expect(row('insights-critical')).toContainText('C2 lookups from lab-a');
-  await expect(row('device-syncs')).toContainText('2 device syncs failing');
-  await expect(row('device-syncs')).toContainText('ad-one, ad-two');
-  await expect(row('setup-high')).toContainText('1 high setup problem');
-  await expect(row('setup-high')).toContainText('A DHCP pair with no failover');
+  const row = (key: string) => page.locator(`[data-problem="${key}"]`);
+  const follow = async (key: string, label: string) => {
+    await row(key).locator('th button').click();
+    await row(key).getByRole('link', { name: label }).click();
+  };
+  await expect(row('insights-critical')).toContainText('1 threat', { timeout: 20_000 });
+  await expect(row('device-syncs')).toContainText('2 connections');
+  await expect(row('setup-high')).toContainText('1 check');
+  for (const [key, names] of [['insights-critical', ['C2 lookups from lab-a']], ['device-syncs', ['ad-one', 'ad-two']], ['setup-high', ['A DHCP pair with no failover']]] as const) {
+    await row(key).locator('th button').click();
+    for (const name of names) await expect(row(key)).toContainText(name);
+    await row(key).locator('th button').click();
+  }
   // The critical one is beside security, ahead of the warnings.
   await expect(page.locator('[data-problem]').first()).toHaveAttribute('data-problem', 'insights-critical');
 
-  await row('device-syncs').click();
+  await follow('device-syncs', 'Open connections');
   await expect(page.getByRole('tab', { name: 'Connections' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
   await expect(page.getByText('ad-one')).toBeVisible();
 
@@ -124,7 +139,7 @@ test('failing device syncs, high setup problems and critical threat insights eac
   await page.goto('/#best-practices');
   await page.getByRole('searchbox', { name: 'Find a check or an affected item' }).fill('nothing-matches-this');
   await page.goto('/#overview');
-  await row('setup-high').click();
+  await follow('setup-high', 'Open setup check');
   // By severity, not by the word: the low check on high-site is not listed.
   await expect(page.locator('[data-check-row]')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator('[data-check-row]')).toContainText('A DHCP pair with no failover');
@@ -134,7 +149,23 @@ test('failing device syncs, high setup problems and critical threat insights eac
   await expect(page.locator('[data-check-row]')).not.toHaveCount(1);
 
   await page.goto('/#overview');
-  await row('insights-critical').click();
+  await follow('insights-critical', 'Open insights');
   await expect(page.getByRole('tab', { name: 'Threats' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
   await expect(page.getByText('C2 lookups from lab-a')).toBeVisible();
+});
+
+test('marking a problem updates both counts and can be undone', async ({ page }) => {
+  await world(page);
+  await page.goto('/#overview');
+  const badge = page.locator('[data-menu-count]').first();
+  await expect(badge).toHaveText('4');
+  await group(page).locator('th button').click();
+  await group(page).getByRole('button', { name: 'Mark as seen' }).click();
+  await expect(badge).toHaveText('3');
+  await expect(page.getByRole('table', { name: 'Needs a look' }).locator('[data-problem]')).toHaveCount(3);
+  await page.getByRole('button', { name: '1 seen' }).click();
+  await group(page).locator('th button').click();
+  await group(page).getByRole('button', { name: 'Mark as unseen' }).click();
+  await expect(badge).toHaveText('4');
+  await expect(page.getByRole('button', { name: '1 seen' })).toHaveCount(0);
 });

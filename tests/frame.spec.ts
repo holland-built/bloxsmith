@@ -154,13 +154,14 @@ test('on a phone More leaves the selected page readable', async ({ page }) => {
 
 test('Morning review starts closed and old incident links keep the full review', async ({ page }) => {
   await page.goto('/#overview');
-  const morning = page.locator('.ov-fold', { hasText: 'Morning review' });
+  await page.locator('summary', { hasText: /^Details/ }).click();
+  const morning = page.locator('.ov-fold .ov-fold', { hasText: 'Morning review' });
   await expect(morning).toBeVisible();
   await expect(morning).not.toHaveAttribute('open');
   await morning.locator('summary').click();
   await expect(morning.locator('[data-daily-tile="zones"]')).toBeVisible();
   await page.goto('/#incidents');
-  await expect(page.getByRole('heading', { name: 'Incidents', level: 2, exact: true })).toBeVisible();
+  await expect(page.locator('[data-findings] summary')).toBeVisible();
   await expect(page.locator('.calm-side [aria-current]')).toHaveAccessibleName('Overview');
 });
 

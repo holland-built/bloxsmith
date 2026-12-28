@@ -12,7 +12,7 @@ test('every problem has a severity with a word', () => {
 // disagreed. A page that writes the word or the grade itself can drift again.
 test('no tile writes its own severity word or grade', () => {
   const read = (f) => readFileSync(new URL(`../tabs/${f}.jsx`, import.meta.url), 'utf8')
-  const daily = read('Daily')
+  const daily = read('overview/MorningReport')
   assert.doesNotMatch(daily, /sev: '(crit|warn)'/)
   assert.doesNotMatch(daily, /'Needs action'|'Review'/)
   const dns = read('Dns')
@@ -23,7 +23,7 @@ test('no tile writes its own severity word or grade', () => {
   assert.match(readFileSync(new URL('./networkRows.js', import.meta.url), 'utf8'), /from '\.\/utilBands\.js'/)
   assert.match(read('NetworkList'), /use\.state === 'crit'/)
   assert.doesNotMatch(read('Network'), /alarmTone|HeadlineStrip/)
-  for (const f of ['Daily', 'Dns', 'Changes']) {
-    assert.match(read(f), /from '\.\.\/lib\/severity\.js'/, f)
+  for (const f of ['overview/MorningReport', 'Dns', 'Changes']) {
+    assert.match(read(f), /from '(?:\.\.\/)+lib\/severity\.js'/, f)
   }
 })

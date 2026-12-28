@@ -2,18 +2,23 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import Button from '../../components/ax/Button.jsx'
 import { copyText } from '../../lib/itemActions.js'
+import { Pager } from '../../components/ListParts.jsx'
+import { pageOf } from '../../lib/evidenceRows.js'
 import { asText } from './morning.js'
 
 const NAMED = 5
 
 /** The answer first: what was found, what could not be read, and what is new. */
 export function Answer({ answer, since, onOpenSettings }) {
+  const [at, setPage] = useState(0)
+  const page = pageOf(answer.problems, at)
   return (
     <section className="dy-answer" aria-label="This morning">
       <div role="status"><h2 data-morning-answer={answer.state}>{answer.words}</h2></div>
       {answer.problems.length > 0 && (
-        <ul className="dy-found">{answer.problems.map((p) => <li key={p.key} data-morning-problem={p.key}>{p.href ? <a href={p.href}>{p.title}</a> : p.title}{p.time && <span className="dy-muted"> {p.time}</span>}</li>)}</ul>
+        <ul className="dy-found">{page.rows.map((p) => <li key={p.key} data-morning-problem={p.key}>{p.href ? <a href={p.href}>{p.title}</a> : p.title}{p.time && <span className="dy-muted"> {p.time}</span>}</li>)}</ul>
       )}
+      <Pager page={page} onPage={setPage} what="report entries" of={answer.problems.length.toLocaleString()} />
       {answer.notes.map((n) => <p key={n} className="dy-note" data-morning-note="">{n}</p>)}
       {answer.refused && <p><Button onClick={() => onOpenSettings?.('connections')} label="Open Settings" /></p>}
       {answer.state !== 'checking' && <p className="dy-muted">Services, incidents and licenses are checked on <a className="dy-act" href="#overview">Overview</a>.</p>}

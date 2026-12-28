@@ -57,9 +57,10 @@ for (const theme of ['dark', 'light']) {
 
     test('A7: Overview\'s text-only actions are all the link color', async ({ page }) => {
       await page.goto('/#overview');
-      await expect(page.locator('.ov-go').first()).toBeVisible();
+      await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+      for (const toggle of await page.locator('[data-problem] button[aria-expanded=false]').all()) await toggle.click();
       const link = await page.locator('.ov-calm').evaluate(el => { const a = document.createElement('a'); a.style.color = 'var(--ov-link)'; el.append(a); const color = getComputedStyle(a).color; a.remove(); return color; });
-      const textActions = page.locator('.ov-go, .ov-more, .ov-recent a');
+      const textActions = page.locator('[data-problem] a');
       expect(await textActions.count()).toBeGreaterThan(4);
       for (const el of await textActions.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(link);
     });

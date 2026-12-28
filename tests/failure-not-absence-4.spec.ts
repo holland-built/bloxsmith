@@ -293,7 +293,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
 
 // ---------- 5. Incidents ← /api/incidents ----------
 
-test.describe('Incidents → severity tiles + categories (/api/incidents down)', () => {
+test.describe('Overview → All findings (/api/incidents down)', () => {
   const CLEAN = {
     incidents: [], snoozes: {}, signals: [], signals_total: 0, signals_truncated: false,
     _meta: { subnets: 'ok', zones: 'ok', leases: 'ok' }, signals_degraded: false,
@@ -306,31 +306,18 @@ test.describe('Incidents → severity tiles + categories (/api/incidents down)',
     await page.route('**/api/incidents*', dead);
     await page.goto('/#incidents');
 
-    const sev = page.getByText("Couldn't load Severity counts").locator(CARD);
-    await expect(sev).toBeVisible();
-    for (const label of ['Critical', 'High', 'Medium', 'Low']) {
-      await expect(sev.getByText(label, { exact: true })).toHaveCount(0);
-    }
-    await expect(sev.getByText('0', { exact: true })).toHaveCount(0);
-
-    const cats = card(page, 'Categories');
-    await expect(cats.getByText("Couldn't load Categories")).toBeVisible();
-    await expect(cats.getByText('No open incidents')).toHaveCount(0);
+    const findings = page.locator('[data-findings]');
+    await expect(findings).toContainText('Findings not checked');
+    await expect(findings.locator('[data-triage-count], select, [data-finding]')).toHaveCount(0);
+    await expect(findings).not.toContainText(/0 findings|All clear/);
   });
 
-  test('a genuinely clean read still shows real zeros and "No open incidents"', async ({ page }) => {
+  test('a genuinely clean read shows the real zero', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
-
-    for (const label of ['Critical', 'High', 'Medium', 'Low']) {
-      const cell = page.getByText(label, { exact: true }).first().locator('..');
-      await expect(cell.getByText('0', { exact: true })).toBeVisible();
-    }
-    await expect(page.getByText("Couldn't load Severity counts")).toHaveCount(0);
-
-    const cats = card(page, 'Categories');
-    await expect(cats.getByText('No open incidents')).toBeVisible();
-    await expect(cats.getByText("Couldn't load Categories")).toHaveCount(0);
+    const findings = page.locator('[data-findings]');
+    await expect(findings.locator('[data-triage-count]')).toHaveText('0 findings');
+    await expect(findings).not.toContainText(/not checked|not fully checked/i);
   });
 });
 

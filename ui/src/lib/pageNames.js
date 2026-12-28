@@ -3,7 +3,6 @@
 export const PAGE_NAMES = {
   overview: 'Overview',
   reports: 'Reports',
-  daily: 'Morning review',
   'best-practices': 'Setup check',
   'health-report': 'Grid health',
   value: 'Monthly report',
@@ -13,7 +12,6 @@ export const PAGE_NAMES = {
   security: 'Security',
   infra: 'Servers',
   assets: 'Devices',
-  incidents: 'Incidents',
   history: 'History',
   automate: 'Make a change',
   selfservice: 'Reserve an IP',
@@ -31,16 +29,14 @@ export const PAGE_NAMES = {
 // A job's names are on the page that holds the row it starts from: search
 // opens pages, never a job form (lib/searchRows.js).
 export const PAGE_WORDS = {
-  overview: 'dashboard\nhome\ninbox',
+  overview: 'dashboard\nhome\ninbox\nincidents\nissues\nmorning review\ndaily report\nmorning check',
   reports: 'reports',
-  daily: 'daily report\nmorning check',
   ai: 'ask ai\nassistant\nchat',
   network: 'networks\nnetworks and dhcp\nipam\nsubnet\nleases\nreserve an ip\nreturn an ip\nget an ip address\nget an address\nself-service\nallocate\ngive back an address\nrelease an address',
   dns: 'zones\nfailed lookups\nadd a dns record\nedit dns record\nadd a dns name\nchange a dns record',
   assets: 'devices and ip history\nassets\nasset inventory',
   infra: 'servers and services\ninfrastructure\nhosts',
   security: 'security events\nthreats',
-  incidents: 'issues',
   'protected-names': 'check risky names\nprotected names',
   automate: 'quick jobs\nautomate\ndesk',
   history: 'all changes by item\nwhat changed\nactivity log',

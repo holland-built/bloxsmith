@@ -274,18 +274,6 @@ export const PANEL_HELP = {
   },
 
   // ---- Incidents ----
-  'incidents-categories': {
-    what: 'One chip per kind of problem currently found, showing how many there are and the colour of the worst one in that group.',
-    look: 'Click a chip again to clear it. If a check could not finish you get a warning here, never an all-clear — a missing kind may never have been looked at.',
-  },
-  'incidents-severity': {
-    what: 'How the problems in the list below split across the four seriousness levels.',
-    look: 'Pick a level to show only those in the list. A dash instead of a count means nothing could be counted; it does not mean zero. When the list is capped these count only what is on screen.',
-  },
-  'incidents-triage': {
-    what: 'Every problem the last check found: what it affects, how serious it is, and how long ago it first appeared.',
-    look: 'Seen marks stay in this browser for 14 days. They do not close the incident in Infoblox. Age reads "unknown" when no first sighting was recorded.',
-  },
   'incidents-soc-queue': {
     what: 'Work raised outside this dashboard that still needs somebody to act on it.',
     look: 'Open items come first. Click one for the full record. Choose a status and review the change before sending it to Infoblox. You need permission to make changes, so check Settings > Allow changes.',

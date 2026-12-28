@@ -36,10 +36,11 @@ test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#overview');
+  await issue(page).locator('th button').click();
   await expect(issue(page)).toContainText('21 critical or high security events');
   await expect(issue(page)).toContainText(/last hour/);
   await expect(issue(page)).not.toContainText(/latest/);
-  await expect(issue(page).getByRole('link')).toHaveAttribute('href', '#security?severity=high');
+  await expect(issue(page).locator('a[href="#security?severity=high"]').first()).toHaveAttribute('href', '#security?severity=high');
 });
 
 test('Overview: a capped read names the number counted', async ({ page }) => {

@@ -42,7 +42,7 @@ test('"unknown" only as the whole word; anything else with it in falls through',
 // asking people to keep the three in step. One copy cannot drift.
 test('no tab defines its own statusBucket', () => {
   // Overview's and Morning review's counts come from one file of rules.
-  for (const f of ['Infra.jsx', 'overview/board.js', 'Daily.jsx']) {
+  for (const f of ['Infra.jsx', 'overview/board.js', 'overview/MorningReport.jsx']) {
     const src = readFileSync(new URL(`../tabs/${f}`, import.meta.url), 'utf8')
     assert.doesNotMatch(src, /function statusBucket\b/, f)
     assert.match(src, /import \{ [^}]*\bstatusBucket \} from '(?:\.\.\/)*(?:lib\/|\.\/)?statusBucket\.js'/, f)

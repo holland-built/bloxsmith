@@ -37,7 +37,6 @@ const (
 	whyAPI      = "it comes from the ordinary Infoblox API, not the activity records Build a chart reads"
 	whyFullness = "how full each network is, and its colour band, is worked out in the app"
 	whySample   = "it reads a sample of the last hour's events, not a full count"
-	whyIncident = "the incidents are worked out in the app"
 	whyTotal    = "it counts a different set of device records from the ones Build a chart reads"
 	whyTable    = "it is a searchable, paged table, not a chart"
 	whyTotals   = "it adds up 30 days into a few totals, worked out in the app"
@@ -79,11 +78,11 @@ var panelSources = []PanelSource{
 		Why: "it reads the newest value per group in each pool; purchased amounts are unavailable"},
 
 	// ---- Daily ----
-	restPanel("daily-open-issues", "Morning review", "Open Issues", "the network, host and zone lists", "the issues are worked out in the app"),
-	restPanel("daily-security-today", "Morning review", "Security, Last Hour", srcEvents, whySample),
-	restPanel("daily-top-capacity-risks", "Morning review", "Networks With the Least Room", srcSubnets, whyFullness),
-	restPanel("daily-hosts-attention", "Morning review", "Hosts Needing Attention", srcHosts, whyList),
-	restPanel("daily-dns-zone-issues", "Morning review", "DNS Zone Issues", srcZones, "the zone problems are worked out in the app"),
+	restPanel("daily-open-issues", "Overview", "Open Issues", "the network, host and zone lists", "the issues are worked out in the app"),
+	restPanel("daily-security-today", "Overview", "Security, Last Hour", srcEvents, whySample),
+	restPanel("daily-top-capacity-risks", "Overview", "Networks With the Least Room", srcSubnets, whyFullness),
+	restPanel("daily-hosts-attention", "Overview", "Hosts Needing Attention", srcHosts, whyList),
+	restPanel("daily-dns-zone-issues", "Overview", "DNS Zone Issues", srcZones, "the zone problems are worked out in the app"),
 
 	// ---- Network ----
 	restPanel("network-utilization-distribution", "Networks", "Utilization Distribution", srcSubnets, whyFullness),
@@ -147,12 +146,9 @@ var panelSources = []PanelSource{
 	{ID: "assets-detail", Page: "Devices", Name: "Device detail", Kind: "cube", Source: "Infoblox's device records", Builder: "no",
 		Why: "it shows one device's details, not a chart"},
 
-	// ---- Incidents ----
-	restPanel("incidents-categories", "Incidents", "Categories", "the app's incident checks over the Infoblox API", whyIncident),
-	restPanel("incidents-severity", "Incidents", "Severity Counts", "the app's incident checks over the Infoblox API", whyIncident),
-	restPanel("incidents-triage", "Incidents", "Open Incidents", "the app's incident checks over the Infoblox API", whyIncident),
-	restPanel("incidents-soc-queue", "Incidents", "Suggested actions", "Infoblox IQ actions", "it is a list of actions to work through, not a chart"),
-	restPanel("incidents-action-volume", "Incidents", "Action volume", "Infoblox IQ actions", "the actions are counted by day in the app, not read from activity records"),
+	// ---- Overview: Suggested actions ----
+	restPanel("incidents-soc-queue", "Overview", "Suggested actions", "Infoblox IQ actions", "it is a list of actions to work through, not a chart"),
+	restPanel("incidents-action-volume", "Overview", "Action volume", "Infoblox IQ actions", "the actions are counted by day in the app, not read from activity records"),
 
 	// ---- Audit ----
 	{ID: "audit-activity-summary", Page: "Activity", Name: "Activity Summary", Kind: "local", Source: "this app's own audit log",

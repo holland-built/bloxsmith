@@ -1,3 +1,4 @@
+import { openFindings } from './findings';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -29,12 +30,12 @@ test('DNS: a dead query-volume feed says so, and does not say "no data"', async 
   await expect(page.locator('[data-panel-id="dns-query-volume-7d"]').getByText(/^(No .* (found|yet|in this period)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
 });
 
-test('Incidents: a dead incidents feed says so in the triage panel', async ({ page }) => {
+test('Incidents: a dead incidents feed says so in All findings', async ({ page }) => {
   await page.route('**/api/incidents*', dead);
   await page.goto('/#incidents');
-  const block = unavailable(page, 'incidents-triage');
+  const block = await openFindings(page);
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(block).toContainText("Couldn't load Incidents information");
+  await expect(block).toContainText("Findings not checked");
   await expect(page.getByText('failed to load incidents')).toHaveCount(0);
 });
 

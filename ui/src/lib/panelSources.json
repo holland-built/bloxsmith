@@ -94,7 +94,7 @@
   },
   {
     "id": "daily-open-issues",
-    "page": "Morning review",
+    "page": "Overview",
     "name": "Open Issues",
     "kind": "rest",
     "source": "the network, host and zone lists",
@@ -103,7 +103,7 @@
   },
   {
     "id": "daily-security-today",
-    "page": "Morning review",
+    "page": "Overview",
     "name": "Security, Last Hour",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -112,7 +112,7 @@
   },
   {
     "id": "daily-top-capacity-risks",
-    "page": "Morning review",
+    "page": "Overview",
     "name": "Networks With the Least Room",
     "kind": "rest",
     "source": "the network list",
@@ -121,7 +121,7 @@
   },
   {
     "id": "daily-hosts-attention",
-    "page": "Morning review",
+    "page": "Overview",
     "name": "Hosts Needing Attention",
     "kind": "rest",
     "source": "the host list",
@@ -130,7 +130,7 @@
   },
   {
     "id": "daily-dns-zone-issues",
-    "page": "Morning review",
+    "page": "Overview",
     "name": "DNS Zone Issues",
     "kind": "rest",
     "source": "the DNS zone list",
@@ -527,35 +527,8 @@
     "why": "it shows one device's details, not a chart"
   },
   {
-    "id": "incidents-categories",
-    "page": "Incidents",
-    "name": "Categories",
-    "kind": "rest",
-    "source": "the app's incident checks over the Infoblox API",
-    "builder": "no",
-    "why": "the incidents are worked out in the app"
-  },
-  {
-    "id": "incidents-severity",
-    "page": "Incidents",
-    "name": "Severity Counts",
-    "kind": "rest",
-    "source": "the app's incident checks over the Infoblox API",
-    "builder": "no",
-    "why": "the incidents are worked out in the app"
-  },
-  {
-    "id": "incidents-triage",
-    "page": "Incidents",
-    "name": "Open Incidents",
-    "kind": "rest",
-    "source": "the app's incident checks over the Infoblox API",
-    "builder": "no",
-    "why": "the incidents are worked out in the app"
-  },
-  {
     "id": "incidents-soc-queue",
-    "page": "Incidents",
+    "page": "Overview",
     "name": "Suggested actions",
     "kind": "rest",
     "source": "Infoblox IQ actions",
@@ -564,7 +537,7 @@
   },
   {
     "id": "incidents-action-volume",
-    "page": "Incidents",
+    "page": "Overview",
     "name": "Action volume",
     "kind": "rest",
     "source": "Infoblox IQ actions",

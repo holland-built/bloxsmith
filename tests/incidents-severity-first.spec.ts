@@ -1,36 +1,24 @@
+import { openFindings } from './findings';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-
-// Two findings from the 2026-11-10 review of Incidents.
-//
-// 1. The severity counts sat below the whole Triage table (1,804 rows live),
-//    so the page's answer was the last thing on it. They now lead the page,
-//    and a tile picks the severity Triage shows.
-// 2. Every IQ Actions row said "Reopen", because every action on the tenant
-//    was resolved and the row showed only the button. An action is either
-//    active or resolved (the only two values /api/actions/{id}/status takes),
-//    so each row now says which, open ones first, with the action that fits.
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-test('the severity tiles sit above Triage, and a tile filters it', async ({ page }) => {
+test('the severity filter sits above the findings and narrows them', async ({ page }) => {
   await page.goto('/#incidents');
-  const tiles = page.locator('[data-panel-id="incidents-severity"]');
-  const triage = page.locator('[data-panel-id="incidents-triage"]');
-  await expect(triage.getByRole('row')).toHaveCount(3);
-  const [t, r] = await Promise.all([tiles.boundingBox(), triage.boundingBox()]);
-  expect(t!.y).toBeLessThan(r!.y);
-
-  const critical = tiles.getByRole('button', { name: /^Critical 1 of 2/ });
-  await critical.click();
-  await expect(critical).toHaveAttribute('aria-pressed', 'true');
-  await expect(triage.getByRole('row')).toHaveCount(2);
-  await expect(triage).toContainText('baseline-net-c is 98% full');
-  await expect(triage).not.toContainText('other.example.: cache time too short');
-  await triage.getByRole('button', { name: 'Clear filter' }).click();
-  await expect(triage.getByRole('row')).toHaveCount(3);
+  const list = await openFindings(page);
+  const rows = list.locator('[data-finding]');
+  const severity = list.getByLabel('Severity');
+  await expect(rows).toHaveCount(2);
+  expect((await severity.boundingBox())!.y).toBeLessThan((await rows.first().boundingBox())!.y);
+  await severity.selectOption('crit');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('baseline-net-c');
+  await expect(rows).not.toContainText('other.example.');
+  await list.getByRole('button', { name: 'Show all', exact: true }).click();
+  await expect(rows).toHaveCount(2);
 });
 
 const action = (id: string, status: string, priority: string) => ({

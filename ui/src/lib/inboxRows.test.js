@@ -185,36 +185,6 @@ test('the setup check line stays when its offline host is not one the inventory 
   assert.deepEqual(otherPageRows({ setup, offline: [{ id: 'infra/host/gm', name: 'gm' }] }), [])
 })
 
-// UX round 4, item 4: "Show 2 more" hid two high setup problems below the
-// cutoff. The folded list keeps its length, but a critical or high line takes
-// a place in it ahead of an ordinary one, and the lines keep their order.
-test('folding the Overview list never hides a critical or high line', async () => {
-  const { foldProblems } = await import('./inboxRows.js')
-  const rows = ['crit', 'warn', 'warn', 'warn', 'warn', 'warn', 'warn', 'crit', 'note'].map((sev, i) => ({ key: `r${i}`, sev, ...(i === 6 ? { high: true } : {}) }))
-  const { shown, hidden } = foldProblems(rows, 5)
-  assert.deepEqual(shown.map((r) => r.key), ['r0', 'r1', 'r2', 'r6', 'r7'])
-  assert.deepEqual(hidden.map((r) => r.key), ['r3', 'r4', 'r5', 'r8'])
-  // More critical lines than places: every one still shows, and only they do.
-  const all = foldProblems([...Array.from({ length: 7 }, (_, i) => ({ key: `c${i}`, sev: 'crit' })), { key: 'w', sev: 'warn' }], 5)
-  assert.deepEqual(all.shown.map((r) => r.key), ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'])
-  assert.deepEqual(all.hidden.map((r) => r.key), ['w'])
-  const many = foldProblems(Array.from({ length: 300 }, (_, i) => ({ key: `m${i}`, sev: 'warn' })), 5)
-  assert.deepEqual([many.shown.length, many.hidden.length], [5, 295])
-  const setup = otherPageRows({ setup: { checks: [{ id: 'c1', title: 'Records point nowhere', status: 'problem', severity: 'high' }] } })
-  assert.equal(setup.find((r) => r.key === 'setup-high').high, true)
-})
-
-// UX round 5, item 2: "Show 2 more" hid two failing device syncs.
-test('folding the Overview list never hides a failure, and a failure takes no place from the zones', async () => {
-  const { foldProblems } = await import('./inboxRows.js')
-  const [syncs] = otherPageRows({ connectors: { connectors: [{ name: 'a', state: 'failing' }, { name: 'b', state: 'failing' }] } })
-  const rows = [{ key: 'insights', sev: 'crit' }, { key: 'security', sev: 'warn', high: true }, { key: 'network', sev: 'warn' }, { key: 'zones', sev: 'warn', zones: [] },
-    { key: 'setup', sev: 'warn', high: true }, syncs, { key: 'note', sev: 'note' }]
-  const { shown, hidden } = foldProblems(rows, 5)
-  assert.deepEqual(shown.map((r) => r.key), ['insights', 'security', 'network', 'zones', 'setup', 'device-syncs'])
-  assert.deepEqual(hidden.map((r) => r.key), ['note'])
-})
-
 // Codex review of round 5: a partly working sync could sit beside "All clear".
 test('a partly working sync is listed, and one in an unknown state is not read whole', () => {
   const [row] = otherPageRows({ connectors: { connectors: [{ name: 'Cloud', state: 'partial' }, { name: 'Fine', state: 'ok' }] } })
@@ -223,15 +193,12 @@ test('a partly working sync is listed, and one in an unknown state is not read w
   assert.deepEqual(otherPageReads({ connectors: ok({ availability: 'ok', connectors: [{ name: 'x', state: 'unknown' }] }) }), ['Device connections'])
 })
 
-test('an expired license never folds away, and one that ended an hour ago is expired', async () => {
-  const { foldProblems } = await import('./inboxRows.js')
+test('a license that ended an hour ago is expired', () => {
   const now = Date.parse('2026-01-15T12:00:00Z')
   const licenses = [['a', '2026-01-15T11:00:00Z'], ['b', '2026-01-20T00:00:00Z'], ['c', '2025-12-01T00:00:00Z']].map(([id, expiry]) => ({ id, name: id, expiry }))
   const rows = attentionRows({ inventory: { hosts: [], zones: [] } }, [], [], licenses, now)
   assert.deepEqual(rows.map((r) => r.sub), ['License expired', 'License expires in 5 days', 'License expired'])
-  const { shown, hidden } = foldProblems([...Array.from({ length: 5 }, (_, i) => ({ key: `w${i}`, sev: 'warn' })), ...rows], 5)
-  assert.deepEqual(shown.slice(5).map((r) => r.key), ['license-a', 'license-c'])
-  assert.deepEqual(hidden.map((r) => r.key), ['license-b'])
+  assert.deepEqual(rows.filter(r => r.failed).map(r => r.key), ['license-a', 'license-c'])
 })
 
 test('offline servers are one line, longest first, and the longest is the longest of them all', () => {

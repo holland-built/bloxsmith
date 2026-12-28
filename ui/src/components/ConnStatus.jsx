@@ -34,7 +34,7 @@ export function LastRead() {
 }
 
 // The lists each /api/data page shows, read from its tab (see PAGE_FEEDS use).
-const PAGE_FEEDS = { network: ['subnets'], infra: ['hosts'], daily: ['subnets', 'hosts'] }
+const PAGE_FEEDS = { network: ['subnets'], infra: ['hosts'] }
 const pageId = () => window.location.hash.slice(1).split('?')[0]
 const subscribeHash = (cb) => {
   window.addEventListener('hashchange', cb)
@@ -81,7 +81,7 @@ export default function ConnStatus({ write }) {
   // one — more recently, in fact, than the request this call site no longer makes.
   //
   // The window is 45s, not 2s, so the dot shares the PAGE's poll as well as its
-  // mount. Overview, Network, Infra and Daily poll this url every 30s, so at each
+  // mount. Overview, Network, and Infra poll this url every 30s, so at each
   // of this dot's 60s ticks one of their answers is at most ~30s old and is taken
   // instead of a third full fetch a minute. 45s sits between the two: above a
   // 30s page poll, below this dot's own 60s, so it never re-takes its own answer

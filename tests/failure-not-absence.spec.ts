@@ -103,11 +103,14 @@ test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
     await expect(card.getByText(/no suggested actions/i)).toHaveCount(0);
   });
 
-  test('genuinely empty tenant still renders "No suggested actions"', async ({ page }) => {
+  test('a successful empty read draws no suggested actions box', async ({ page }) => {
+    const read = page.waitForResponse(/\/api\/actions$/);
     await page.route('**/api/actions*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#incidents');
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
-    await expect(card.getByText(/no suggested actions/i)).toBeVisible();
+    await read;
+    await expect(page.getByText('Checking suggested actions…')).toHaveCount(0);
+    await expect(card).toHaveCount(0);
     await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 });
@@ -127,17 +130,17 @@ test.describe('Incidents → Triage panel (signals_degraded)', () => {
   test('degraded read never claims metrics are within normal thresholds', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, DEGRADED));
     await page.goto('/#incidents');
-    const card = page.locator('text=Open incidents').locator('..').locator('..');
-    await expect(card.getByText(/check could not be completed/i)).toBeVisible();
-    await expect(card.getByText(/no issues detected/i)).toHaveCount(0);
+    const card = page.locator('[data-findings]');
+    await expect(card.getByText(/Not fully checked/i)).toBeVisible();
+    await expect(card.getByText(/0 findings|all clear/i)).toHaveCount(0);
   });
 
   test('a genuinely clean read still renders the all-clear message', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
-    const card = page.locator('text=Open incidents').locator('..').locator('..');
-    await expect(card.getByText(/Nothing needs attention right now\./)).toBeVisible();
-    await expect(card.getByText(/check could not be completed/i)).toHaveCount(0);
+    const card = page.locator('[data-findings]');
+    await expect(card.getByText(/^0 findings$/)).toBeVisible();
+    await expect(card.getByText(/Not fully checked/i)).toHaveCount(0);
   });
 });
 

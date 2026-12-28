@@ -1,33 +1,32 @@
+import { openFindings } from './findings';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The Risk tabs are where the operator acts (ack, block, filter, load older),
-// so each one leads with its working table ("C · Record-first", picked over a
-// headline strip and a section rail). Incidents keeps its category chips
-// directly above Triage because they filter it, and puts its severity tiles
-// first (owner, 2026-11-10): the counts used to sit under the whole Triage
-// table, so the page's answer was the last thing on it. Triage is now after
-// Suggested actions, what to do before every incident (picked look, step 23).
-
-const CASES = [
-  { tab: 'incidents', first: ['incidents-severity', 'incidents-categories', 'incidents-soc-queue', 'incidents-triage'], lead: 'incidents-triage' },
-  { tab: 'audit', first: ['audit-log'], lead: 'audit-log' },
-];
+test('#incidents opens suggested actions and the findings on Overview', async ({ page }) => {
+  const hash = '#incidents?filter=a&filter=b&back=%23dns%3Fview%3Dinside';
+  await page.goto('/' + hash);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
+  const list = await openFindings(page);
+  await expect(list.locator('[data-finding]').first()).toBeVisible();
+  const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
+  await expect(queue).toBeVisible();
+  expect((await queue.boundingBox())!.y).toBeLessThan((await list.boundingBox())!.y);
+  expect(new URL(page.url()).hash).toBe(hash);
+  const daily = '#daily?filter=critical&back=incidents?owner=network';
+  await page.goto('/' + daily);
+  await expect(page.locator('[data-panel-id="daily-open-issues"]')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(daily);
+});
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-for (const c of CASES) {
-  test(`#${c.tab} leads with its working table`, async ({ page }) => {
-    await page.goto(`/#${c.tab}`);
-    const lead = page.locator(`[data-panel-id="${c.lead}"]`);
-    await expect(lead).toBeVisible();
-
-    const order = await page.$$eval('[data-card-grid] [data-panel-id]', (els) => els.map((e) => e.getAttribute('data-panel-id')));
-    expect(order.slice(0, c.first.length)).toEqual(c.first);
-  });
-}
+test('#audit leads with its working table', async ({ page }) => {
+  await page.goto('/#audit');
+  await expect(page.locator('[data-panel-id="audit-log"]')).toBeVisible();
+  await expect(page.locator('[data-card-grid] [data-panel-id]').first()).toHaveAttribute('data-panel-id', 'audit-log');
+});
 
 test('#security opens Requests before mounting any chart', async ({ page }) => {
   await page.goto('/#security');

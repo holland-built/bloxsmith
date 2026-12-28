@@ -1,3 +1,4 @@
+import { openFindings } from './findings';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -53,12 +54,12 @@ const HEADING: Record<string, string> = {
 // What three addresses open inside the page their heading names.
 const INSIDE: Record<string, string> = {
   daily: '[data-panel-id="daily-open-issues"]',
-  incidents: '[data-panel-id="incidents-triage"] input',
   audit: '[data-panel-id="audit-log"] input',
 };
 async function openTab(page: import('@playwright/test').Page, tab: string) {
   await page.goto(`/#${tab}`);
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(HEADING[tab]);
+  if (tab === 'incidents') await openFindings(page);
   if (INSIDE[tab]) await page.locator(INSIDE[tab]).first().waitFor();
   await settle(page);
 }
@@ -430,7 +431,8 @@ test('the contrast reader measures a tinted button as painted, and still catches
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.evaluate(installContrastReader);
-  const viewHosts = page.locator('[data-problem] a .ov-go').filter({ hasText: /^Open server$/ }).first();
+  await page.locator('[data-problem*="kind=server"] button').first().click();
+  const viewHosts = page.locator('[data-problem*="kind=server"] a[href*="kind=server"]').first();
   await expect(viewHosts).toBeVisible({ timeout: 20_000 });
 
   const read = await viewHosts.evaluate((real) => {

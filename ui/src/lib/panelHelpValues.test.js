@@ -270,12 +270,12 @@ const COLOUR_TOKENS = {
 const UI = 'ui/src/components/ui.jsx'
 const OVERVIEW = 'ui/src/tabs/Overview.jsx'
 const NETWORK = 'ui/src/tabs/Network.jsx'
-const DAILY = 'ui/src/tabs/Daily.jsx'
+const DAILY = 'ui/src/tabs/overview/MorningReport.jsx'
 const SECURITY = 'ui/src/tabs/Security.jsx'
 const INFRA = 'ui/src/tabs/Infra.jsx'
 const ASSETS = 'ui/src/tabs/Assets.jsx'
 const ASSET_DETAIL = 'ui/src/components/AssetDetail.jsx'
-const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
+const INCIDENTS = 'ui/src/tabs/SuggestedActions.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
 // Pages give the series order; the approved chart list gives their colours.
 const CHART_LIST = 'ui/src/charts/chartList.js'
@@ -771,29 +771,6 @@ const CLAIMS = [
     proofs: [{ re: /!v \? COLORS\.otherText : \/fail\/i\.test\(v\) \? COLORS\.crit : COLORS\.ok/, expect: 'a failing result is COLORS.crit (red), any other result COLORS.ok (green), and a missing one neither' }],
   },
   {
-    panel: 'incidents-severity',
-    says: /across the four seriousness levels/,
-    file: INCIDENTS,
-    proofs: [
-      { re: /\{ key: 'critical', label: 'Critical', tone: 'crit' \}/, expect: 'a Critical tile (red when above zero)' },
-      { re: /\{ key: 'high', label: 'High', tone: 'high' \}/, expect: 'a High tile (pink when above zero)' },
-      { re: /\{ key: 'medium', label: 'Medium', tone: 'warn' \}/, expect: 'a Medium tile (amber dot when above zero)' },
-      { re: /\{ key: 'low', label: 'Low', tone: 'low' \}/, expect: 'a Low tile (grey)' },
-    ],
-  },
-  {
-    panel: 'incidents-categories',
-    says: /the colour of the worst one in that group/,
-    file: INCIDENTS,
-    proofs: [
-      { re: /return \{ key: 'critical', label: 'Critical', color: COLORS\.crit \}/, expect: 'critical maps to COLORS.crit (red)' },
-      { re: /return \{ key: 'high', label: 'High', color: COLORS\.sevHigh \}/, expect: 'high maps to COLORS.sevHigh (pink)' },
-      { re: /return \{ key: 'medium', label: 'Medium', color: COLORS\.warn \}/, expect: 'medium maps to COLORS.warn (amber)' },
-      { re: /return \{ key: 'low', label: 'Low', color: 'var\(--color-muted\)' \}/, expect: 'low maps to --color-muted (grey)' },
-      { re: /return \{ key: 'unknown', label: v \|\| 'Unknown', color: COLORS\.other \}/, expect: 'anything else maps to COLORS.other (grey)' },
-    ],
-  },
-  {
     panel: 'incidents-action-volume',
     says: /The three figures underneath split those items by how urgent they are/,
     file: INCIDENTS,
@@ -950,16 +927,6 @@ const CLAIMS = [
       },
     ],
   },
-  {
-    panel: 'incidents-triage',
-    says: /Seen marks stay in this browser for 14 days\./,
-    file: 'ui/src/tabs/Incidents.jsx',
-    proofs: [
-      { re: /const ACK_DAYS = 14\b/, expect: 'Seen marks last 14 days' },
-      { re: /Date\.now\(\) - ACK_DAYS \* 86400000/, expect: 'the saved marks expire after that many days' },
-      { re: /localStorage\.setItem\(ACKS_KEY, JSON\.stringify\(acks\)\)/, expect: 'marks are saved in this browser' },
-    ],
-  },
 
   // ---- Value: Bloxsmith activity ----
   {
@@ -1017,11 +984,6 @@ const EXCLUDED = [
     panel: 'audit-log',
     phrase: 'but not downloadable',
     why: 'A NEGATED claim. Every rule in this file and in panelHelpTruth.js reads a match as a promise that something EXISTS; there is no sound way to assert the absence of a download path from a text match, because absence in one file is not absence in the app.',
-  },
-  {
-    panel: 'incidents-severity',
-    phrase: 'When the list is capped these count only what is on screen',
-    why: 'Conditional on a cap that is applied elsewhere (what the server read) and only sometimes. The sentence is about which SET was counted, which needs the data flow, not a literal.',
   },
   {
     panel: 'dns-zone-kpis',

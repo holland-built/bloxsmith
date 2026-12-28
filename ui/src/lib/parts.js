@@ -8,7 +8,7 @@ export const PARTS = [
   {
     id: 'dashboard', label: 'Dashboard',
     pages: [['overview', 'Overview'], ['network', 'Networks'], ['dns', 'DNS'], ['assets', 'Devices'], ['infra', 'Servers'], ['security', 'Security']],
-    under: { daily: 'overview', incidents: 'overview', ai: '' },
+    under: { ai: '' },
   },
   {
     id: 'automation', label: 'Automation',
@@ -22,14 +22,21 @@ export const PARTS = [
   },
 ]
 
+// Resolve bookmarks without redirecting. Overview reads the original hash
+// to open the requested section and any linked action.
+export function pageFor(id) {
+  return !id || ['home', 'daily', 'incidents'].includes(id) ? 'overview' : id
+}
+
 const holds = (part, id) => part.pages.some(([page]) => page === id) || Object.hasOwn(part.under, id)
 
 /** The part a page is in, or undefined for Search result, which is in none. */
-export const partOf = (id) => PARTS.find((part) => holds(part, ['audit', 'changes'].includes(id) ? 'history' : id))
+export const partOf = (id) => PARTS.find((part) => holds(part, ['audit', 'changes'].includes(id) ? 'history' : pageFor(id)))
 
 /** Which page beside the title is lit: its own, or the one it belongs under. */
 export function litPage(id, params = {}) {
   if (id === 'made') return params.show === 'deleted' ? 'deleted' : params.other === '1' ? '' : 'made'
+  id = pageFor(id)
   const part = partOf(id)
   return part && Object.hasOwn(part.under, id) ? part.under[id] : id
 }

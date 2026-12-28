@@ -100,7 +100,7 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
 
   release!();
 
-  // Refused, and the refusal NAMES the reason. Incidents.jsx special-cases 403
+  // Refused, and the refusal NAMES the reason. SuggestedActions.jsx special-cases 403
   // to name the missing permission and where to check it, so a person
   // can get access instead of retrying the same refused change.
   await expect(page.getByText('You need permission to make changes. Check Settings > Allow changes.', { exact: true })).toBeVisible();
@@ -110,4 +110,27 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('You need permission to make changes. Check Settings > Allow changes.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resolve', exact: true }).first()).toBeVisible();
+});
+
+test('leaving Overview during the account check cancels a pending send', async ({ page }) => {
+  await openSocQueue(page);
+  await page.getByRole('button', { name: 'Resolve', exact: true }).first().click();
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Resolve this incident' });
+  await expect(confirm).toBeEnabled();
+  const writes: string[] = [];
+  page.on('request', r => { if (r.method() === 'POST') writes.push(r.url()); });
+  let release!: () => void;
+  const wait = new Promise<void>(done => { release = done; });
+  await page.route('**/api/vault/write-target', async route => {
+    await wait;
+    await route.fallback();
+  }, { times: 1 });
+  const checking = page.waitForRequest('**/api/vault/write-target');
+  await confirm.click();
+  await checking;
+  await page.evaluate(() => { location.hash = '#history'; });
+  await expect(page.locator('.ov-calm')).toHaveCount(0);
+  release();
+  await page.waitForLoadState('networkidle');
+  expect(writes).toEqual([]);
 });

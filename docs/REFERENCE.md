@@ -41,9 +41,9 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 |---|---|---|
 | Read lists such as subnets, zones and hosts | Every page, first, for lists on the checked list | `infoblox-portal_make_get_request`, then `infoblox-portal_query_stored_data` for the rows |
 | Count and chart activity and assets | **Devices**, **Security**, **Charts** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
-| See Infoblox IQ's suggested actions | **Incidents** > **Suggested actions** | `iq-actions_list_actions` |
+| See Infoblox IQ's suggested actions | **Overview** > **Details** > **Suggested actions** | `iq-actions_list_actions` |
 | Read one action in full | Click its row in **Suggested actions** | `iq-actions_get_action` |
-| See allowed statuses | **Incidents** > **Suggested actions** > **Change status** | `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions` |
+| See allowed statuses | **Overview** > **Details** > **Suggested actions** > **Change status** | `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions` |
 | Change an action in Infoblox | Choose an allowed status and confirm. If the choices cannot be read, only Resolve or Reopen may be available | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Servers**, click the server, then **View settings for this server** | `infoblox-hosts_get_host_config` |
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
@@ -78,11 +78,11 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Overview | Services | the incident history and current service checks | No | the service history is worked out in the app |
 | Overview | License Inventory | the license list | No | it is a list, not a chart |
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
-| Morning review | Open Issues | the network, host and zone lists | No | the issues are worked out in the app |
-| Morning review | Security, Last Hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Morning review | Networks With the Least Room | the network list | No | how full each network is, and its colour band, is worked out in the app |
-| Morning review | Hosts Needing Attention | the host list | No | it is a list, not a chart |
-| Morning review | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
+| Overview | Open Issues | the network, host and zone lists | No | the issues are worked out in the app |
+| Overview | Security, Last Hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
+| Overview | Networks With the Least Room | the network list | No | how full each network is, and its colour band, is worked out in the app |
+| Overview | Hosts Needing Attention | the host list | No | it is a list, not a chart |
+| Overview | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
 | Networks | Utilization Distribution | the network list | No | how full each network is, and its colour band, is worked out in the app |
 | Networks | IP spaces, most used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
 | Networks | Overlapping ranges | the address block list and the networks not inside a block | No | it groups ranges that touch across IP spaces, worked out in the app |
@@ -124,11 +124,8 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Devices | Device Inventory | Infoblox's device records | No | it is the search and filter controls, with a total and a count for each type |
 | Devices | Devices | Infoblox's device records | No | it is a searchable, paged table, not a chart |
 | Devices | Device detail | Infoblox's device records | No | it shows one device's details, not a chart |
-| Incidents | Categories | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
-| Incidents | Severity Counts | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
-| Incidents | Open Incidents | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
-| Incidents | Suggested actions | Infoblox IQ actions | No | it is a list of actions to work through, not a chart |
-| Incidents | Action volume | Infoblox IQ actions | No | the actions are counted by day in the app, not read from activity records |
+| Overview | Suggested actions | Infoblox IQ actions | No | it is a list of actions to work through, not a chart |
+| Overview | Action volume | Infoblox IQ actions | No | the actions are counted by day in the app, not read from activity records |
 | Activity | Activity Summary | this app's own audit log | No | it is this app's own record, not Infoblox's |
 | Activity | Audit Log | this app's own audit log | No | it is a list, not a chart |
 | Activity | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |

@@ -143,15 +143,15 @@ for (const id of HAS_FIXTURES) {
     const main = await readyMain(page);
     if (id === 'overview') {
       await expect(main.locator('.ov-status')).toHaveAttribute('data-verdict', 'need');
-      // The five baseline changes are by automated accounts, so one folded line.
-      await expect(main.locator('.ov-change')).toHaveCount(1);
+      await expect(main.getByRole('heading', { name: 'New since yesterday' })).toBeVisible();
+      await expect(main.locator('a[href="#history"]').first()).toBeVisible();
       // The picked layout keeps saved charts behind a disclosure. Check that
       // opening it still fetches saved views, then capture the initial layout.
       const charts = main.locator('summary').filter({ hasText: 'Charts' });
       await charts.click();
       await expect.poll(() => fx.neverCalled()).not.toContain('GET /api/views');
       await charts.click();
-      await expect(main.locator('.ov-fold[open]')).toHaveCount(0);
+      await expect(main.locator('.ov-fold[open] .ov-fold[open]')).toHaveCount(0);
     }
 
     await expect(main.getByRole('button', { name: 'Arrange panels', exact: true })).toHaveCount(0);
@@ -179,7 +179,7 @@ for (const id of HAS_FIXTURES) {
       'a feed is reporting unavailable despite every fixture returning ok',
     ).toHaveCount(0);
 
-    const body = id === 'daily' ? main.locator('.ov-fold[open]') : id === 'incidents' ? main.locator('[data-layout="record"]') : main;
+    const body = id === 'daily' ? main.locator('.ov-fold[open] .ov-fold[open]') : id === 'incidents' ? main.locator('[data-layout="record"]') : main;
     await expect(body).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
     const groups: Record<string, string[]> = {
       security: ['Threats', 'Exposure', 'Devices', 'Setup'],

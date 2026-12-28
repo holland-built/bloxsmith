@@ -129,7 +129,7 @@ test('every write failure goes through the shared helper', () => {
     '../components/TenantList.jsx': "'switch account'",
     // Block this website, on Search and Security both.
     './websiteBlock.js': "'change this list'",
-    '../tabs/Incidents.jsx': "'update this action'",
+    '../tabs/SuggestedActions.jsx': "'update this action'",
     '../components/RunRow.jsx': "'remove these items'",
     '../tabs/Editor.jsx': "'complete this change'",
   }

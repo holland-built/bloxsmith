@@ -1,3 +1,4 @@
+import { openFindings } from './findings';
 import { test, expect } from './fixtures';
 import { dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 
@@ -76,18 +77,19 @@ test.describe('Incidents', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-triage');
-    await expect(card.getByText("Couldn't load Incidents information")).toBeVisible();
+    const card = await openFindings(page);
+    await expect(card).toContainText('Findings not checked');
     await expect(card.locator('[data-triage-count]')).toHaveCount(0);
   });
 
-  test('C2: a failed incidents read draws no dash tiles under the error', async ({ page }) => {
+  test('C2: a failed incidents read draws no misleading severity counts', async ({ page }) => {
     await installBaselineWorld(page);
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-severity');
-    await expect(card.getByText("Couldn't load Severity counts")).toBeVisible();
-    await expect(card.locator('.ov-kpi')).toHaveCount(0);
+    const card = await openFindings(page);
+    await expect(card).toContainText('Findings not checked');
+    await expect(card.getByLabel('Severity')).toHaveCount(0);
+    await expect(card).not.toContainText(/No findings|Critical 0/);
   });
 
   test('C10: a failed action read is named "Action volume", not another panel', async ({ page }) => {
@@ -103,17 +105,15 @@ test.describe('Incidents', () => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-triage');
+    const card = await openFindings(page);
+    await card.getByRole('checkbox').first().check();
     const clear = card.getByRole('button', { name: 'Clear seen marks' });
     await expect(clear).toBeVisible();
-    // The temporary button is replaced when its component finishes loading.
-    // Measure the final header with its count in place.
-    await expect(clear).not.toHaveClass(/ax-button-plain/);
     await expect(card.locator('[data-triage-count]')).toBeVisible();
     const c = (await clear.boundingBox())!;
     expect(c.height, '"Clear seen marks" stays on one line').toBeLessThan(40);
     const cardBox = (await card.boundingBox())!;
-    for (const other of [card.getByRole('button', { name: /^About/ }), card.getByLabel('Filter incidents')]) {
+    for (const other of [card.getByLabel('Category'), card.getByLabel('Find a problem')]) {
       const o = (await other.boundingBox())!;
       expect(overlaps(c, o), 'the button does not run into its neighbours').toBe(false);
     }
@@ -130,14 +130,12 @@ test.describe('Panel header', () => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-triage');
-    const title = card.getByRole('heading', { name: 'Open incidents' });
+    const card = panel(page, 'incidents-soc-queue');
+    const title = card.getByText('Suggested actions', { exact: true }).first();
     await expect(title).toBeVisible();
     const about = (await card.getByRole('button', { name: /^About/ }).boundingBox())!;
-    for (const control of [card.getByLabel('Filter incidents'), card.getByRole('button', { name: 'Clear seen marks' })]) {
-      const c = (await control.boundingBox())!;
-      expect(overlaps(c, about), 'the control is clear of the ⓘ button').toBe(false);
-    }
+    const heading = (await title.boundingBox())!;
+    expect(overlaps(heading, about), 'the title is clear of the ⓘ button').toBe(false);
   });
 });
 

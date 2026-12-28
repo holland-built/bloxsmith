@@ -1,31 +1,31 @@
-import ItemLink from '../components/ItemLink.jsx'
-import { itemCell } from '../components/itemCell.jsx'
+import ItemLink from '../../components/ItemLink.jsx'
+import { itemCell } from '../../components/itemCell.jsx'
 import { useMemo, useState } from 'react'
-import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../components/ui.jsx'
-import { DataTable } from '../components/DataTable.jsx'
-import { dataVia } from '../lib/via.js'
-import { sliceState } from '../lib/data.js'
-import { sampleCountLabel, sampleScopeNote, sampleSince } from '../lib/sampleCount.js'
-import { cmpMaybe, DASH, freeOf, num } from '../lib/measured.js'
-import { UTIL_CRIT, utilBand } from '../lib/utilBands.js'
-import { hostStatusWord, issueWord } from '../lib/plainWords.js'
-import Tip from '../components/Tip.jsx'
-import { downHref, statusBucket } from '../lib/statusBucket.js'
-import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
-import './Daily.css'
-import { whereOf } from './overview/model.js'
-import { useLastGood } from './overview/useLastGood.js'
-import { zonesWithIssues } from '../lib/inboxRows.js'
-import { useAccountFeed } from '../lib/useKept.js'
-import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
-import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
-import { useNewSince } from './daily/useNewSince.js'
-import { formatWhen, pastSeconds } from '../lib/dates.js'
-import { useTick } from './overview/useTick.js'
-import { offlineTime } from '../lib/serverRows.js'
-import UpdatedPill from './UpdatedPill.jsx'
+import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../../components/ui.jsx'
+import { DataTable } from '../../components/DataTable.jsx'
+import { dataVia } from '../../lib/via.js'
+import { sliceState } from '../../lib/data.js'
+import { sampleCountLabel, sampleScopeNote, sampleSince } from '../../lib/sampleCount.js'
+import { cmpMaybe, DASH, freeOf, num } from '../../lib/measured.js'
+import { UTIL_CRIT, utilBand } from '../../lib/utilBands.js'
+import { hostStatusWord, issueWord } from '../../lib/plainWords.js'
+import Tip from '../../components/Tip.jsx'
+import { downHref, statusBucket } from '../../lib/statusBucket.js'
+import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
+import '../Daily.css'
+import { whereOf } from './model.js'
+import { useLastGood } from './useLastGood.js'
+import { zonesWithIssues } from '../../lib/inboxRows.js'
+import { useAccountFeed } from '../../lib/useKept.js'
+import { morningAnswer, morningBoard, morningCounts } from '../daily/morning.js'
+import { Answer, PaperCopy, ShareButtons } from '../daily/Morning.jsx'
+import { useNewSince } from '../daily/useNewSince.js'
+import { formatWhen, pastSeconds } from '../../lib/dates.js'
+import { useTick } from './useTick.js'
+import { offlineTime } from '../../lib/serverRows.js'
+import UpdatedPill from '../UpdatedPill.jsx'
 // Panels without a box (.ov-flat).
-import './Overview.css'
+import '../Overview.css'
 
 // Per-slice status for a RAW useApi('/api/data') read.
 //
@@ -55,7 +55,7 @@ function feedStatus(api, name) {
 
 // The two feeds come from Overview, which this review sits inside, so they are
 // read once and a refresh that fails there marks the rows here as old.
-export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed, list }) {
+export default function MorningReport({ onOpenSettings, data: dataFeed, sec: secFeed, list }) {
   useTick() // how long things have lasted moves on
   // Nothing from the account before is shown, counted, copied or kept.
   const data = useAccountFeed(dataFeed)

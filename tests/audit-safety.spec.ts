@@ -1,3 +1,4 @@
+import { openFindings } from './findings';
 import { pickOption } from './pick-option';
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings as openSheet } from './fixtures';
@@ -218,8 +219,7 @@ for (const [name, path, remove, keep] of [
 
 test('4. clearing seen marks takes two steps', async ({ page }) => {
   await page.goto('/#incidents');
-  const panel = page.locator('[data-panel-id="incidents-triage"]');
-  await expect(panel.getByRole('columnheader', { name: 'Seen' })).toBeVisible();
+  const panel = await openFindings(page);
   const box = panel.getByRole('checkbox').first();
   await box.check();
   await panel.getByRole('button', { name: 'Clear seen marks', exact: true }).click();
@@ -262,13 +262,10 @@ for (const status of [401, 403]) {
   test(`9. a ${status} on a whole feed says no permission, not unavailable`, async ({ page }) => {
     await page.route('**/api/incidents*', (r) => json(r, { error: 'denied' }, status));
     await page.goto('/#incidents');
-    const panel = page.locator('[data-panel-id="incidents-triage"]');
-    await expect(panel.getByText("You don't have permission to see this. Check the key in Settings.")).toBeVisible({ timeout: 20_000 });
-    await expect(panel.getByText("Couldn't load Incidents information")).toHaveCount(0);
+    const panel = await openFindings(page);
+    await expect(panel).toContainText('No permission to read findings');
     await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-    // This panel puts words before the status, and must read the same.
-    const categories = page.locator('[data-panel-id="incidents-categories"]');
-    await expect(categories.getByText("You don't have permission to see this. Check the key in Settings.")).toBeVisible();
+    await expect(panel.locator('[data-triage-count]')).toHaveCount(0);
   });
 }
 

@@ -11,7 +11,7 @@ import (
 
 func TestPanelSources_PlainPageNames(t *testing.T) {
 	want := map[string]string{
-		"daily-open-issues": "Morning review",
+		"daily-open-issues": "Overview",
 		"assets-list":       "Devices",
 		"audit-log":         "Activity",
 		"value-security":    "Monthly report",
@@ -66,8 +66,8 @@ func TestPanelSources_FactsHoldTogether(t *testing.T) {
 			t.Errorf("%s: a | would break the docs table", p.ID)
 		}
 	}
-	if len(seen) != 73 {
-		t.Errorf("%d panels, want 73", len(seen))
+	if len(seen) != 70 {
+		t.Errorf("%d panels, want 70", len(seen))
 	}
 }
 

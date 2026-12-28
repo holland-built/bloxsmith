@@ -1,3 +1,4 @@
+import { openFindings } from './findings';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, FIXED_NOW, installBaselineWorld, quietOverview } from './page-fixtures';
@@ -295,6 +296,7 @@ test('a reading from before midnight, opened after it, keeps its own time and da
   await page.clock.runFor(120_000); // 12:01 AM the next day
   expect(new Date(await page.evaluate(() => Date.now())).toISOString().slice(0, 16)).toBe('2026-01-02T00:01');
 
+  await page.locator('.ov-fold summary', { hasText: /^Details/ }).click();
   await page.locator('.ov-fold summary', { hasText: /^Morning review/ }).click();
   await expect(fresh(page)).toContainText('Nothing to compare with yet', SLOW);
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
@@ -318,17 +320,17 @@ test('a filter on Incidents says how many open ones it hides, and Show all bring
   await installBaselineWorld(page);
   await page.route('**/api/incidents*', (r) => json(r, { incidents: [], signals: [SIG(1), SIG(2), SIG(3, { severity: 'crit' })], signals_total: 3, signals_truncated: false, signals_degraded: false, _meta: {} }));
   await page.goto('/#incidents');
-  const triage = panel(page, 'incidents-triage');
-  await expect(triage.locator('tbody tr')).toHaveCount(3, SLOW);
+  const triage = await openFindings(page);
+  await expect(triage.locator('[data-finding]')).toHaveCount(3, SLOW);
   await expect(page.locator('[data-hidden-incidents]')).toHaveCount(0);
-  await panel(page, 'incidents-severity').getByRole('button', { name: /^Critical/ }).click();
-  await expect(triage.locator('tbody tr')).toHaveCount(1);
-  await expect(page.locator('[data-hidden-incidents]')).toContainText('2 open incidents are hidden by the filter.');
-  await triage.getByLabel('Filter incidents').fill('nothing like this');
-  await expect(page.locator('[data-hidden-incidents]')).toContainText('No incidents match. 3 open incidents are hidden by the filter.');
-  await page.getByRole('button', { name: 'Show all', exact: true }).click();
-  await expect(triage.locator('tbody tr')).toHaveCount(3);
-  await expect(triage.getByLabel('Filter incidents')).toHaveValue('');
+  await triage.getByLabel('Severity').selectOption('crit');
+  await expect(triage.locator('[data-finding]')).toHaveCount(1);
+  await expect(page.locator('[data-hidden-incidents]')).toContainText(/2 .*hidden/);
+  await triage.getByLabel('Find a problem').fill('nothing like this');
+  await expect(page.locator('[data-hidden-incidents]')).toContainText(/3 .*hidden/);
+  await triage.getByRole('button', { name: 'Show all', exact: true }).click();
+  await expect(triage.locator('[data-finding]')).toHaveCount(3);
+  await expect(triage.getByLabel('Find a problem')).toHaveValue('');
 });
 
 test('a check that could not finish shows no zero for a severity, and says the counts are not known', async ({ page }) => {
@@ -336,27 +338,28 @@ test('a check that could not finish shows no zero for a severity, and says the c
   let signals: object[] = [];
   await page.route('**/api/incidents*', (r) => json(r, { incidents: [], signals, signals_total: signals.length, signals_truncated: false, signals_degraded: true, _meta: { subnets: 'error' } }));
   await page.goto('/#incidents');
-  const tiles = panel(page, 'incidents-severity');
-  await expect(tiles).toContainText('Counts not known: a check could not finish.', SLOW);
-  await expect(tiles.locator('.inc-num')).toHaveText(['—', '—', '—', '—']);
+  const list = await openFindings(page);
+  await expect(list).toContainText('Not fully checked', SLOW);
+  await expect(list.locator('[data-triage-count]')).toHaveCount(0);
+  await expect(list).not.toContainText(/Critical\s+0|No findings/);
   signals = [SIG(1)];
   await page.reload();
-  await expect(tiles.locator('.inc-num')).toHaveText(['—', '—', '1', '—'], SLOW);
-  await expect(tiles).toContainText('Counts not known in full: a check could not finish.');
-  await expect(panel(page, 'incidents-triage')).toContainText('Not everything could be checked: could not read subnets. Some incidents may be missing.');
+  await openFindings(page);
+  await expect(list.locator('[data-finding]')).toHaveCount(1);
+  await expect(list).toContainText('Not fully checked');
+  await expect(list).toContainText(/subnets/i);
+  await expect(list).not.toContainText(/Critical\s+0/);
 });
 
 test('over a capped list the hidden count says it counts the loaded incidents, in everyday words', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/incidents*', (r) => json(r, { incidents: [{ category: 'dns-ttl-anomaly', count: 40, severity: 'warn' }], signals: [SIG(1), SIG(2), SIG(3, { severity: 'crit' })], signals_total: 40, signals_truncated: true, signals_degraded: false, _meta: {} }));
   await page.goto('/#incidents');
-  await panel(page, 'incidents-severity').getByRole('button', { name: /^Critical/ }).click(SLOW);
-  await expect(page.locator('[data-hidden-incidents]')).toContainText('2 of the 3 loaded incidents are hidden by the filter.');
-  const list = panel(page, 'incidents-triage');
-  await expect(list).toContainText('Showing 3 of 40 incidents. Filter to narrow.');
-  await expect(list.getByRole('heading', { name: 'Open incidents' })).toBeVisible();
-  await expect(panel(page, 'incidents-severity')).toContainText('Counted from the incidents listed below. There are more.');
-  for (const id of ['incidents-triage', 'incidents-severity']) await expect(panel(page, id)).not.toContainText(/triage|signals/i);
+  const list = await openFindings(page);
+  await list.getByLabel('Severity').selectOption('crit');
+  await expect(list.locator('[data-hidden-incidents]')).toContainText(/2 .*3 loaded/);
+  await expect(list).toContainText('Showing 3 of 40 findings');
+  await expect(list).not.toContainText(/triage|signals/i);
 });
 
 test('status, priority and owner are words, and what Infoblox did not say is not made up', async ({ page }) => {

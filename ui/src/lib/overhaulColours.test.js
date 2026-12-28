@@ -38,7 +38,7 @@ test("an opened problem offers its own page and the AI as links, and never a lin
   assert.deepEqual(draw(true, problem).map(link => [link.type, link.props.href]), [['a', '#item'], ['a', '#ai?q=Why%3F']])
   assert.deepEqual(draw(false, problem).map(link => link.type), ['span', 'a'])
   // No dark button on the page: they are links, in the one link colour.
-  const css = postcss.parse(read('../tabs/overview/Briefing.css'))
+  const css = postcss.parse(read('../tabs/overview/Problems.css'))
   const colours = []
   css.walkRules(rule => { if (rule.selector.startsWith('.ov-more :is(a, button)')) rule.walkDecls('color', decl => colours.push(decl.value)) })
   assert.deepEqual(colours, ['var(--color-link)'])

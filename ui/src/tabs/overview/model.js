@@ -206,7 +206,11 @@ function healthProblem(b) {
   if (st !== 'crit' && st !== 'warn') return null
   const up = upCount(b.state.meta)
   const title = up ? `${b.name} services: ${up.up} of ${up.total} up` : `${b.name} services: ${b.state.statusLabel || 'not healthy'}`
-  return { key: `svc-${b.name}`, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: oldest((b.state.not_running ?? []).map((s) => s.first_seen)), health: true, partial: b.state.availability === 'partial' }
+  const affected = (b.state.not_running ?? []).map(s => ({
+    name: s.host || s.ip || s.name || b.name, seen: s.first_seen, status: s.state,
+    href: s.host || s.ip ? itemHref({ kind: 'server', value: s.host || s.ip, ip: s.ip }) : null,
+  }))
+  return { key: `svc-${b.name}`, affected, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: oldest((b.state.not_running ?? []).map((s) => s.first_seen)), health: true, partial: b.state.availability === 'partial' }
 }
 
 /**

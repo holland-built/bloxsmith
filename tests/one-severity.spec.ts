@@ -1,3 +1,4 @@
+import { openFindings } from './findings';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -53,11 +54,10 @@ test('a host whose status is ok is online: not on Daily\'s list, not Other on In
 
 test('the category chips match the rows Triage lists', async ({ page }) => {
   await page.goto('/#incidents');
-  const chips = page.locator('[data-panel-id="incidents-categories"] .inc-chip');
-  await expect(chips).toHaveCount(2);
-  await expect(chips.nth(0)).toContainText('1');
-  await expect(chips.nth(0)).toContainText('1 critical');
-  await expect(chips.nth(1)).toContainText('1 medium');
+  const list = await openFindings(page);
+  const options = list.getByLabel('Category').locator('option:not([value=""])');
+  await expect(options).toHaveCount(2);
+  await expect(options).toContainText(['1 critical', '1 medium']);
 });
 
 test('Threat Events by hour says its bars come from fewer rows than its legend counts', async ({ page }) => {
