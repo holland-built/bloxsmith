@@ -252,33 +252,7 @@ test('3: a filtered list from a good read is not called old when the short read 
   await expect(page.locator('[data-shared-read="old"]')).toBeVisible();
 });
 
-// ---- Morning review, Risky names, Portal audit ----
-
-test('9: Morning review shows each network with its prefix, and Used % puts the fullest first', async ({ page }) => {
-  await installBaselineWorld(page);
-  const base = dataPayload();
-  const net = (id: string, addr: string, cidr: number, total: number, used: number, util: number) => ({ ...base.subnets[0], id, addr, cidr, total, used, util });
-  const subnets = [net('a', '10.1.0.0', 28, 16, 4, 25), net('b', '10.2.0.0', 24, 256, 203, 79)];
-  await page.route('**/api/data*', (r) => json(r, { ...base, subnets, _totals: { ...base._totals, subnets: 2, subnetsCrit: 0, subnetsWarn: 1 } }));
-  await page.goto('/#daily');
-  await expect(page.locator('[data-daily-tile="subnets"]')).toContainText('None ≥90% full', { timeout: 20_000 });
-  const panel = page.locator('[data-panel-id="daily-top-capacity-risks"]');
-  const cells = panel.locator('tbody tr td:first-child a');
-  await expect(cells).toHaveText(['10.1.0.0/28', '10.2.0.0/24']);
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await expect(cells).toHaveText(['10.2.0.0/24', '10.1.0.0/28']);
-  await expect(panel.getByRole('heading', { name: 'Fullest networks' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await expect(panel.getByRole('heading', { name: 'Emptiest networks' })).toBeVisible();
-  // More networks than were read: the list speaks only for those.
-  await page.unroute('**/api/data*');
-  await page.route('**/api/data*', (r) => json(r, { ...base, subnets, _totals: { ...base._totals, subnets: 9000, subnetsCrit: 0, subnetsWarn: 1 } }));
-  await page.reload();
-  await expect(panel).toContainText('top 10 of the networks read', { timeout: 20_000 });
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await expect(panel.getByRole('heading', { name: 'Emptiest of the networks read' })).toBeVisible();
-});
+// ---- Risky names, Portal audit ----
 
 test('10: names with a record are ones to verify, with no red', async ({ page }) => {
   await installBaselineWorld(page);

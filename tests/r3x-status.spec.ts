@@ -30,21 +30,6 @@ test('R3-A1: Overview shows where the rest of the DNS answers went, beside the s
   }
 });
 
-test('R3-A2: Daily DNS zone issues names its count column', async ({ page }) => {
-  await page.goto('/#daily');
-  const p = panel(page, 'daily-dns-zone-issues');
-  await expect(p.getByRole('columnheader', { name: 'Issues found' })).toBeVisible();
-});
-
-test('R3-A4: Daily hosts use the same status words as Overview and Infra', async ({ page }) => {
-  await page.goto('/#daily');
-  const p = panel(page, 'daily-hosts-attention');
-  await expect(p.locator('tbody')).toBeVisible();
-  const text = await p.locator('tbody').innerText();
-  expect(text).not.toMatch(/\boffline\b|\bdegraded\b/);
-  expect(text).toMatch(/Not online|Review/);
-});
-
 test('R3-A3: a figure that did not load says "Not checked" on Overview, Best practices and Value', async ({ page }) => {
   test.setTimeout(60_000);
   await failAll(page);

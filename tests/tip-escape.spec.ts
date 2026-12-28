@@ -7,7 +7,6 @@ import type { Locator, Page } from '@playwright/test';
 // ranking button went with its list on 2026-12-23), instead of repeating the same tip on every page.
 const TIPS = [
   { name: 'Changes (ov)', page: 'changes', selector: '.ov-tipwrap[data-changes-cap]' },
-  { name: 'Daily (dy)', page: 'daily', selector: '.dy-tipwrap' },
 ];
 
 async function forEachTip(page: Page, theme: string, check: (trigger: Locator, tip: Locator) => Promise<void>) {

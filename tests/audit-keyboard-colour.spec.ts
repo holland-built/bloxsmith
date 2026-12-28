@@ -48,14 +48,14 @@ test.describe('tips', () => {
       await page.setViewportSize({ width, height: 800 });
       // Hash navigation leaves the previous tips mounted until the next
       // page loads. Wait for a trigger unique to each destination first.
-      for (const [hash, ready] of [['overview', '.ov-strip .ov-tipwrap'], ['daily', '.dy-tipwrap'], ['audit', '.au-cmd .ov-tipwrap']]) {
+      for (const [hash, ready] of [['overview', '.ov-strip .ov-tipwrap'], ['audit', '.au-cmd .ov-tipwrap']]) {
         await open(page, hash, ready);
         await page.waitForLoadState('networkidle');
         await page.keyboard.press('Tab');
         const bad: string[] = [];
         // The layout width, not the window: a vertical scrollbar takes its share.
         const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
-        for (const wrap of await page.locator('.ov-tipwrap, .dy-tipwrap').all()) {
+        for (const wrap of await page.locator('.ov-tipwrap').all()) {
           const tip = await tooltipFor(page, wrap);
           await wrap.focus();
           await expect(tip).toBeVisible();
@@ -293,9 +293,13 @@ test('Assets: opening a row moves focus to its detail', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('table'))).toBe(true);
 });
 
-test('Incidents: each acknowledge box names its item', async ({ page }) => {
+test('a keyboard user can mark a named problem seen and return to the seen list', async ({ page }) => {
   await open(page, 'incidents');
-  await expect(page.getByRole('checkbox', { name: 'Mark baseline-net-c as seen' })).toBeVisible({ timeout: 20_000 });
+  const row = page.locator('[data-problem*="ipam%2Fsubnet%2Fbaseline-3"]');
+  await row.locator('th button').press('Enter');
+  await expect(row).toContainText('baseline-net-c');
+  await row.getByRole('button', { name: 'Mark as seen' }).press('Enter');
+  await expect(page.getByRole('button', { name: '1 seen' })).toBeFocused();
 });
 
 test('Skip to content is the first Tab stop and moves focus to the page', async ({ page }) => {

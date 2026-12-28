@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -23,6 +24,7 @@ const FIRST = { id: 'baseline-action-1', title: 'Baseline suspicious domain' };
 
 async function openSocQueue(page: import('@playwright/test').Page) {
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(page.locator('h1').first()).toBeVisible();
   return page.getByRole('button', { name: FIRST.title });
 }
@@ -81,6 +83,7 @@ test('a refused resolve names the reason instead of failing bare', async ({ page
   });
 
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(page.locator('h1').first()).toBeVisible();
 
   // baseline-action-1 is active, so its control offers Resolve.

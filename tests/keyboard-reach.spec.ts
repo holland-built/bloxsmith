@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { next, range } from './pager';
 import { installBaselineWorld } from './page-fixtures';
@@ -165,6 +166,7 @@ test('incidents: the action drawer paints a real surface, not the scrim', async 
   // passed against the exact defect it was written for. The drawer has to be
   // opened and its rendered background read instead.
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await page.getByRole('button', { name: 'Baseline suspicious domain' }).click();
   await expect(page.getByRole('heading', { name: 'Action detail' })).toBeVisible();
 

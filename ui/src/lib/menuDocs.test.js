@@ -90,7 +90,8 @@ test('every job has a Help section named like its title', () => {
 
 test('a page has its title and no intro: what it is for is in Help', () => {
   // Overview, DNS, Addresses (Network), Servers (Infra) and Security have their title in the top bar (App.jsx).
-  assert.match(read('../tabs/Overview.jsx'), /title="Morning review"/)
+  assert.match(read('../tabs/Overview.jsx'), /<NewSinceYesterday[\s\S]*<Problems[\s\S]*title="Details"/)
+  assert.doesNotMatch(read('../tabs/Overview.jsx'), /MorningReport|<Findings/)
   assert.ok(read('../tabs/SuggestedActions.jsx').includes('Suggested actions'))
   const pages = {
     Assets: 'Assets',

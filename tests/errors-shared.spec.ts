@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -165,6 +166,7 @@ for (const width of [1440]) {
     await everyFeedFails(page);
     for (const hash of ['#network', '#assets', '#incidents']) {
       await page.goto(`/${hash}`);
+      if (hash === '#incidents') await openOverviewDetails(page);
       await expect(page.locator('[data-feed-unavailable]').getByRole('button', { name: 'Try again' }).first())
         .toBeVisible({ timeout: 30_000 });
       const spill = await page.evaluate(() => [...document.querySelectorAll('[data-panel-id]')].flatMap((panel) => {

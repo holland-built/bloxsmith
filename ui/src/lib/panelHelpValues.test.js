@@ -270,7 +270,6 @@ const COLOUR_TOKENS = {
 const UI = 'ui/src/components/ui.jsx'
 const OVERVIEW = 'ui/src/tabs/Overview.jsx'
 const NETWORK = 'ui/src/tabs/Network.jsx'
-const DAILY = 'ui/src/tabs/overview/MorningReport.jsx'
 const SECURITY = 'ui/src/tabs/Security.jsx'
 const INFRA = 'ui/src/tabs/Infra.jsx'
 const ASSETS = 'ui/src/tabs/Assets.jsx'
@@ -435,17 +434,6 @@ const CLAIMS = [
     proofs: [{ re: /function summarizeArr\(arr, n = 6\)/, expect: 'the per-group sample defaults to 6' }],
   },
 
-  {
-    panel: 'daily-top-capacity-risks',
-    says: /anything under 16 addresses, are left out on purpose/,
-    file: DAILY,
-    proofs: [
-      {
-        re: /\.filter\(\(s\) => \(s\.addr \|\| s\.cidr\) && \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
-        expect: 'prefixes longer than /28 (fewer than 16 addresses) are filtered out',
-      },
-    ],
-  },
 
   // ---- thresholds ----
   {
@@ -542,33 +530,6 @@ const CLAIMS = [
     proofs: UTIL_STATUS_PROOFS,
   },
   {
-    panel: 'daily-top-capacity-risks',
-    says: /this ranks by addresses left, not by fullness/,
-    file: DAILY,
-    proofs: [{ re: /\.sort\(\(a, b\) => cmpMaybe\(a\.free, b\.free, 'asc'\)\)/, expect: 'rows are ordered by free addresses ascending, not by util' }],
-  },
-  {
-    panel: 'daily-open-issues',
-    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
-    file: UTIL_BANDS,
-    proofs: UTIL_BAND_PROOFS,
-  },
-  {
-    panel: 'daily-open-issues',
-    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
-    file: DAILY,
-    proofs: [
-      { re: /utilBand\(Number\(s\.util\) \|\| 0\) === 'crit'\)$/m, expect: "the count is utilBand()'s 'crit' band, inclusive like the drill-down" },
-      { re: /key: 'subnets'[^\n]+value: counts\.subnets\.n, /, expect: "Overview's own count is the number shown" },
-      {
-        re: /const critReal = critSubnets\.filter\(\(s\) => \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
-        expect: 'the count without /29-/32 links keeps prefixes of /28 or shorter',
-      },
-      { re: /detail: `\$\{critReal\.length\.toLocaleString\(\)\} without tiny networks \(8 addresses or fewer\)\.`/, expect: 'that count is shown underneath' },
-      { re: /hash: `network\?minUtil=\$\{UTIL_CRIT\}&links=1`/, expect: 'the row links to the same threshold with the links included, so the list matches the count' },
-    ],
-  },
-  {
     panel: 'network-exhaustion',
     says: /A network nobody measured says Not known, gets no bar/,
     file: 'ui/src/tabs/NetworkList.jsx',
@@ -576,29 +537,6 @@ const CLAIMS = [
   },
 
   // ---- time windows (Go) ----
-  {
-    // Was: "The count by the title is 50 events at most", proved by the literal
-    // 50 in data.go. That sentence stopped being the whole truth on 2026-08-20
-    // (issue #157): the 50 was never the point, the fact that everything on the
-    // panel was counted FROM those 50 was. The claim is now about the disclosure
-    // rather than the number, so it binds to the code that renders it.
-    panel: 'daily-security-today',
-    says: /the count by the title says so, and its tip says the figures were counted from that sample/,
-    file: DAILY,
-    proofs: [
-      { re: /const scopeNote = sampleScopeNote\(sec\.data, 'events'\)/, expect: 'the panel computes a scope note from the payload' },
-      { re: /: sampleCountLabel\(sec\.data, 'events'\)\n/, expect: 'the title count is the sample-aware label, not rows.length' },
-      { re: /<span>\{countLabel\}<\/span>/, expect: 'and it is what the title shows' },
-      { re: /const scopeTip = \[scopeNote, /, expect: 'the scope note is the start of the tip' },
-      { re: /<Tip tip=\{scopeTip\} prefix="dy" className="text-note text-muted" data-tip-align="end">\s*<span>\{countLabel\}/, expect: 'and that tip is on the count by the title' },
-    ],
-  },
-  {
-    panel: 'daily-security-today',
-    says: /Threat events seen in the last hour/,
-    file: GO_DATA,
-    proofs: [{ re: /FetchHubSecurity\(3600, 50\)/, expect: '/api/hub/security asks for a 3600-second window' }],
-  },
   {
     panel: 'security-threat-events',
     says: /They and the bars count the events fetched; a line underneath says when that is only part of the hour/,
@@ -759,12 +697,6 @@ const CLAIMS = [
     proofs: [{ re: /className=\{r\.suspicious \? undefined : 'text-muted'\} style=\{r\.suspicious \? \{ color: COLORS\.crit \} : undefined\}/, expect: 'suspicious rows are COLORS.crit (red), the rest the muted text colour (grey)' }],
   },
   {
-    panel: 'daily-open-issues',
-    says: /A count reading "unavailable" in red means that one source failed/,
-    file: DAILY,
-    proofs: [{ re: /style=\{\{ color: COLORS\.crit \}\}>unavailable</, expect: 'the "unavailable" row text is COLORS.crit (red)' }],
-  },
-  {
     panel: 'audit-csp-portal',
     says: /Failed results are red, successful ones green/,
     file: AUDIT,
@@ -780,53 +712,11 @@ const CLAIMS = [
       { re: /<span>Low \{byPriority\.low\}/, expect: 'the Low figure is shown' },
     ],
   },
-  {
-    panel: 'daily-security-today',
-    says: /counted by how serious each one was, and how many were stopped/,
-    file: DAILY,
-    proofs: [
-      { re: /label: 'critical', value: Number\(counts\.critical\) \|\| 0, color: COLORS\.crit/, expect: 'critical is COLORS.crit (red)' },
-      { re: /label: 'blocked', value: Number\(sec\.data\?\.blocked\) \|\| 0 \}/, expect: 'blocked is counted and shown, uncoloured' },
-    ],
-  },
 
   // ---- from the 2026-08-07 coverage triage ----
   // Every row below answers a sentence the FACT lexicon flagged and nothing was
   // checking. They are grouped by where they came from, not by kind, so the
   // next person can see what the detector actually bought.
-  {
-    panel: 'daily-hosts-attention',
-    says: /Offline or in error comes first with a red dot, then Review in amber, then the rest in grey\./,
-    file: DAILY,
-    proofs: [
-      { re: /const rank = \{ offline: 0, degraded: 1 \}/, expect: 'offline sorts first, degraded second, the rest after' },
-      { re: /const dot = \{ offline: COLORS\.crit, degraded: COLORS\.warn \}/, expect: 'offline is red, degraded amber' },
-      { re: /dot\[statusBucket\(h\.status\)\] \?\? COLORS\.other/, expect: 'and anything else grey' },
-    ],
-  },
-  {
-    panel: 'daily-dns-zone-issues',
-    says: /DNS zones with at least one configuration problem recorded against them/,
-    file: DAILY,
-    proofs: [
-      {
-        re: /\.filter\(\(z\) => Array\.isArray\(z\.issues\) && z\.issues\.length > 0\)/,
-        expect: 'only zones with a non-empty issues list are kept — "at least one"',
-      },
-    ],
-  },
-  {
-    panel: 'daily-dns-zone-issues',
-    says: /The number is how many problems that zone has\./,
-    file: DAILY,
-    proofs: [
-      { re: /\.map\(\(z\) => \(\{ \.\.\.z, count: z\.issues\.length/, expect: 'the number in that column is the length of the zone\'s issues list' },
-      {
-        re: /background: 'var\(--pill-neutral-bg\)', color: 'var\(--pill-neutral-fg\)'/,
-        expect: 'that count is drawn in a neutral pill',
-      },
-    ],
-  },
   {
     panel: 'security-axur-incidents',
     says: /When nothing was counted no total is shown\./,

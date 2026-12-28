@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask, addressItem, recordItem } from './page-fixtures';
@@ -73,6 +74,7 @@ test('one reference box gates every incidents row', async ({ page }) => {
     names.map((title, i) => ({ id: `ticket-${i}`, title, status: i ? 'resolved' : 'active', priority: 'high', type: 'investigation' })),
   }));
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const panel = page.locator('[data-panel-id="incidents-soc-queue"]');
   const rows = panel.locator('tbody tr');
   await expect(rows).toHaveCount(2);
@@ -202,6 +204,7 @@ for (const required of [true, false]) {
     ] }));
     await page.route('**/api/actions/ticket-action/status', (r) => write(r));
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const row = page.locator('[data-panel-id="incidents-soc-queue"] tbody tr').filter({ hasText: NAME });
     await gate(row, resolved ? 'Reopen' : 'Resolve', required, resolved ? 'reopen' : 'resolve', page.locator('[data-panel-id="incidents-soc-queue"]'));
     // The row's button opens the review; the write leaves only from there.

@@ -163,7 +163,7 @@ test('an old address keeps every answer it carried', async ({ page }) => {
 // A job's own words find the page that holds the row it starts from: Addresses,
 // which keeps its older name, Networks, in search and in the browser title.
 const TYPED = [
-  ['daily report', 'Morning review', /#daily$/], ['get an address', 'Networks', /#network$/],
+  ['daily report', 'Overview', /#overview$/], ['get an address', 'Networks', /#network$/],
   ['get an ip address', 'Networks', /#network$/], ['Reserve an IP', 'Networks', /#network$/], ['what changed', 'History', /#history$/],
   ['protected names', 'Risky names', /#protected-names$/],
   ['health check report', 'Grid health', null],
@@ -193,7 +193,7 @@ test('search finds a page by its everyday and its old words, and never offers a 
     for (const form of FORMS) await expect(search.getByRole('option', { name: form, exact: true })).toHaveCount(0);
     await hit.click();
     await expect(page).toHaveURL(to);
-    await expect(page).toHaveTitle(`${name === "Morning review" ? "Overview" : name} — Bloxsmith`);
+    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
   // An item is edited from its own page, so the item form's words find no page: the one row asks the AI.

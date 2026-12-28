@@ -1,4 +1,3 @@
-import { openFindings } from './findings';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -34,7 +33,7 @@ import { installBaselineWorld } from './page-fixtures';
 // that was already sitting there looking like a label.
 
 const TABS = [
-  'overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents',
+  'overview', 'network', 'dns', 'security', 'infra', 'incidents',
   'audit', 'assets', 'automate?job=ip&more=1', 'automate', 'automate?job=dns&more=1', 'changes', 'automate?job=edit', 'ai',
   // Risky names, and Charts on Reports: two more pages that carry controls.
   'protected-names', 'chart',
@@ -46,20 +45,18 @@ const TABS = [
 // holding 20 inputs cleared a floor of "more than 20". Counted on the right
 // page, the two pages added above take the sweep to 22.
 const HEADING: Record<string, string> = {
-  overview: 'Overview', daily: 'Overview', network: 'Addresses', dns: 'DNS', security: 'Security', infra: 'Servers',
+  overview: 'Overview', network: 'Addresses', dns: 'DNS', security: 'Security', infra: 'Servers',
   incidents: 'Overview', audit: 'History', assets: 'Devices', 'automate?job=ip&more=1': 'Reserve an IP',
   automate: 'Make a change', 'automate?job=dns&more=1': 'Add a DNS record', changes: 'History', 'automate?job=edit': 'Create or edit an item',
   ai: 'Ask AI', 'protected-names': 'Risky names', chart: 'Charts',
 };
 // What three addresses open inside the page their heading names.
 const INSIDE: Record<string, string> = {
-  daily: '[data-panel-id="daily-open-issues"]',
   audit: '[data-panel-id="audit-log"] input',
 };
 async function openTab(page: import('@playwright/test').Page, tab: string) {
   await page.goto(`/#${tab}`);
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(HEADING[tab]);
-  if (tab === 'incidents') await openFindings(page);
   if (INSIDE[tab]) await page.locator(INSIDE[tab]).first().waitFor();
   await settle(page);
 }
@@ -175,7 +172,7 @@ async function settle(page: import('@playwright/test').Page) {
 // Overview and Ask AI are not here: neither has a select or input of its own.
 // The one that used to be counted on them was the bottom line's refresh list,
 // which every page had; it is a menu in the top bar now.
-const MUST_RENDER_CONTROLS = ['network', 'security', 'infra', 'incidents', 'audit'];
+const MUST_RENDER_CONTROLS = ['network', 'security', 'infra', 'audit'];
 
 type Finding = { tab: string; kind: string; detail: string };
 

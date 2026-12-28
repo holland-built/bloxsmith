@@ -4,8 +4,7 @@ import { forward, range } from './pager';
 import { installBaselineWorld } from './page-fixtures';
 
 // Overview's "needs you" list: ten zones with one warning are one line, each
-// zone a link beside its DNS view, and the side menu, the heading and Morning
-// review give one count. Failing device syncs, high setup problems and
+// zone a link beside its DNS view, and the side menu, the heading and list give one count. Failing device syncs, high setup problems and
 // critical threat insights, which other pages show, are on the list too.
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -99,17 +98,12 @@ test('a page Overview lists from that could not be read keeps it from saying all
   await expect(page.locator('[data-beside]')).toContainText('Setup check not fully checked');
 });
 
-test('the side menu, the heading and Morning review give the same count', async ({ page }) => {
+test('the side menu, heading and list give the same count', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
   await expect(page.locator('[data-verdict]')).toContainText('4 problems', { timeout: 20_000 });
   await expect(page.locator('[data-menu-count]').first()).toHaveText('4');
-  await page.locator('summary', { hasText: /^Details/ }).click();
-  await expect(page.locator('.ov-fold summary', { hasText: 'Morning review' })).toContainText('4 things to look at');
-  await page.goto('/#daily');
-  await expect(page.locator('[data-morning-answer]')).toHaveText('4 things to look at', { timeout: 20_000 });
-  await expect(page.locator('[data-morning-problem]')).toHaveCount(4);
-  await expect(page.locator('[data-morning-problem="zones:High Neg-TTL"] a')).toHaveText('10 DNS zones remember "not found" too long');
+  await expect(page.locator('[data-problem]')).toHaveCount(4);
 });
 
 test('failing device syncs, high setup problems and critical threat insights each open their list', async ({ page }) => {
@@ -168,4 +162,21 @@ test('marking a problem updates both counts and can be undone', async ({ page })
   await group(page).getByRole('button', { name: 'Mark as unseen' }).click();
   await expect(badge).toHaveText('4');
   await expect(page.getByRole('button', { name: '1 seen' })).toHaveCount(0);
+});
+
+test('5,000 affected zones render only the current page', async ({ page }) => {
+  const zones = Array.from({ length: 5000 }, (_, i) => ({
+    id: 'dns/auth_zone/m' + i, fqdn: 'z' + i + '.example.test.', issues: ['High Neg-TTL'],
+  }));
+  await world(page, { others: false, zones });
+  await page.goto('/#overview');
+  const row = group(page);
+  await expect(row).toContainText('5,000 zones');
+  await row.locator('th button').press('Enter');
+  await expect(row.locator('li')).toHaveCount(3);
+  await row.getByRole('button', { name: 'and 4,997 more' }).click();
+  await expect(row.locator('li')).toHaveCount(10);
+  await forward(row, 1);
+  await expect(range(row)).toHaveText('11 to 20 of 5,000');
+  await expect(row.locator('li')).toHaveCount(10);
 });

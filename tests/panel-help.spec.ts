@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -276,15 +277,10 @@ test('opening all panel help never shows arrangement instructions', async ({ pag
   expect(occurrences(await bodyText(), LAYOUT_SENTENCE)).toBe(0);
 });
 
-test('a titleless panel still gets its ⓘ button', async ({ page }) => {
+test('suggested actions still offer panel help', async ({ page }) => {
   await page.goto('/#incidents');
-  await expect(page.locator('h1').first()).toBeVisible();
-
-  // Incidents' severity tiles have no header row at all, so the button lives
-  // in the same absolute top-right slot the drag handle uses. (Overview's own
-  // titleless panel became the headline tiles on 2026-10-03, and the DNS
-  // zone counts got the title "Zone problems" in GUI audit B11.)
-  const btn = page.getByRole('button', { name: 'About Severity Counts', exact: true });
+  await openOverviewDetails(page);
+  const btn = page.getByRole('button', { name: 'About: Suggested actions', exact: true });
   await expect(btn).toBeVisible();
   await btn.click();
   await expect(btn).toHaveAttribute('aria-expanded', 'true');

@@ -1,10 +1,9 @@
-import { formatDay, formatTime, formatWhen } from '../../lib/dates.js'
-import { activityWords, newProblems } from './newSinceYesterday.js'
+import { formatWhen } from '../../lib/dates.js'
+import { activityWords, newProblems, sighting, subjectParts, recentNote } from './newSinceYesterday.js'
 import { useTick } from './useTick.js'
 
 function Subject({ row }) {
-  const name = row.network ? row.network.addr + '/' + row.network.cidr : row.title
-  const detail = row.network ? row.title.slice(name.length) : row.zone || row.key.startsWith('zones:') ? ' · ' + row.sub : ''
+  const [name, detail] = subjectParts(row)
   return <>{row.href ? <a className="text-link font-semibold hover:underline" href={row.href}>{name}</a> : name}{detail}</>
 }
 
@@ -17,14 +16,6 @@ function Activity({ audit }) {
     <td colSpan={2} className="px-3.5 py-2">People made <a href="#history" className="text-link font-semibold hover:underline">{count.people}</a>{count.results && ' · ' + count.results}</td>
     <td className="px-3.5 py-2 text-muted">{count.services}</td>
   </>
-}
-
-function sighting(ms, now) {
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-  const date = formatDay(ms)
-  const day = date === formatDay(now) ? 'Today' : date === formatDay(yesterday) ? 'Yesterday' : date
-  return day + ', ' + formatTime(ms)
 }
 
 export default function NewSinceYesterday({ board, list, audit }) {
@@ -45,7 +36,7 @@ export default function NewSinceYesterday({ board, list, audit }) {
             </td>
           </tr>)}
           {(note || total > rows.length) && <tr className="h-10 border-b border-border">
-            <td className="px-3.5 py-2 text-muted" colSpan={3}>{[total > rows.length && 'Showing the latest ' + rows.length + ' of ' + total.toLocaleString(), note].filter(Boolean).join(' · ')}</td>
+            <td className="px-3.5 py-2 text-muted" colSpan={3}>{recentNote(rows, total, note)}</td>
           </tr>}
           <tr className="h-10"><Activity audit={audit} /></tr>
         </tbody>

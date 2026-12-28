@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Every tab that lays its panels out in a CardGrid and holds a table.
-const TABS = ['overview', 'daily', 'security', 'incidents'];
+const TABS = ['overview', 'security', 'incidents'];
 
 // 390 is the two-track grid, 1024 the four-track one, the rest six tracks at
 // three different track widths.

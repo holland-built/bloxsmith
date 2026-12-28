@@ -73,12 +73,12 @@ for (const failure of [false]) {
 
 for (const theme of ['light', 'dark']) {
   for (const width of [1440]) {
-    for (const tab of ['daily']) {
+    for (const tab of ['audit']) {
       test(`Tip picture ${tab} ${theme} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });
         await page.addInitScript(t => localStorage.setItem('theme', t), theme);
         await page.goto(`/#${tab}`);
-        const trigger = page.locator('.dy-tipwrap').filter({ hasText: 'top 10' });
+        const trigger = page.locator('.au-cmd .ov-tipwrap');
         await expect(trigger).toBeVisible();
         await trigger.hover();
         const tip = await openTip(page, trigger);

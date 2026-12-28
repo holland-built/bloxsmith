@@ -1,4 +1,4 @@
-import { openFindings } from './findings';
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 
@@ -77,17 +77,17 @@ test.describe('Incidents', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
-    const card = await openFindings(page);
-    await expect(card).toContainText('Findings not checked');
-    await expect(card.locator('[data-triage-count]')).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    await expect(card).toContainText('Incidents not checked');
+    await expect(card).not.toContainText(/0 findings|All clear/);
   });
 
   test('C2: a failed incidents read draws no misleading severity counts', async ({ page }) => {
     await installBaselineWorld(page);
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
-    const card = await openFindings(page);
-    await expect(card).toContainText('Findings not checked');
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    await expect(card).toContainText('Incidents not checked');
     await expect(card.getByLabel('Severity')).toHaveCount(0);
     await expect(card).not.toContainText(/No findings|Critical 0/);
   });
@@ -96,32 +96,25 @@ test.describe('Incidents', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/actions*');
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const card = panel(page, 'incidents-action-volume');
     await expect(card.getByText("Couldn't load Action volume")).toBeVisible();
     await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 
-  test('C5: the triage header fits on a phone without squashing its buttons', async ({ page }) => {
+  test('C5: the problem count stays clear of the heading', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
-    const card = await openFindings(page);
-    await card.getByRole('checkbox').first().check();
-    const clear = card.getByRole('button', { name: 'Clear seen marks' });
-    await expect(clear).toBeVisible();
-    await expect(card.locator('[data-triage-count]')).toBeVisible();
-    const c = (await clear.boundingBox())!;
-    expect(c.height, '"Clear seen marks" stays on one line').toBeLessThan(40);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    const count = card.getByRole('status').first();
+    await expect(count).toContainText(/problems?/);
+    const c = (await count.boundingBox())!;
+    const h = (await card.getByRole('heading').boundingBox())!;
     const cardBox = (await card.boundingBox())!;
-    for (const other of [card.getByLabel('Category'), card.getByLabel('Find a problem')]) {
-      const o = (await other.boundingBox())!;
-      expect(overlaps(c, o), 'the button does not run into its neighbours').toBe(false);
-    }
-    const count = card.locator('[data-triage-count]');
-    const n = (await count.boundingBox())!;
-    expect(n.width, 'the count is not squashed').toBeGreaterThan(4);
-    expect(n.x + n.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
-    expect(c.x + c.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    expect(overlaps(c, h)).toBe(false);
+    expect(c.width).toBeGreaterThan(4);
+    expect(c.x + c.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
   });
 });
 
@@ -130,6 +123,7 @@ test.describe('Panel header', () => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const card = panel(page, 'incidents-soc-queue');
     const title = card.getByText('Suggested actions', { exact: true }).first();
     await expect(title).toBeVisible();

@@ -52,21 +52,6 @@ test('Overview: a capped read names the number counted', async ({ page }) => {
   await expect(row(page)).toContainText('none in the latest 5,000 events', { timeout: 20_000 });
 });
 
-test('Daily: a complete hour shows its true count', async ({ page }) => {
-  await installBaselineWorld(page);
-  await useHub(page, WHOLE_HOUR);
-  await page.goto('/#daily');
-  await expect(card(page, 'Security, last hour')).toContainText('354 events', { timeout: 20_000 });
-  await expect(card(page, 'Security, last hour')).not.toContainText('total unknown');
-});
-
-test('Daily: a capped read says it covers only the newest events', async ({ page }) => {
-  await installBaselineWorld(page);
-  await useHub(page, CAPPED);
-  await page.goto('/#daily');
-  await expect(card(page, 'Security, last hour')).toContainText('newest 5,000 events', { timeout: 20_000 });
-});
-
 test('Security: a complete hour counts the hour and says what the list shows', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);

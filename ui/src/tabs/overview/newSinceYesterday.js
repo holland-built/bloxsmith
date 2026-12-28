@@ -1,3 +1,4 @@
+import { formatDay, formatTime } from '../../lib/dates.js'
 import { canTellNew, changeSummary, changeWords } from './model.js'
 import { statusBucket } from '../../lib/statusBucket.js'
 
@@ -39,9 +40,10 @@ export function newProblems(board, list, now) {
   const enough = canTellNew([...known, ...history], now)
   const recent = enough ? known.filter(row => now - row.seen < day).sort((a, b) => b.seen - a.seen) : []
   const old = board.inventoryStale || board.sources.some(s => s.state === 'stale')
-  const note = old ? 'Earlier readings. Some checks failed.'
+  const missing = list.head.missing || 'Service health was not fully read'
+  const note = old ? ['Earlier readings. Some checks failed.', list.head.beside].filter(Boolean).join(' ')
     : board.reading || list.head.state === 'checking' ? 'Checking…'
-    : !board.allRead || list.head.beside ? 'Some readings are missing.'
+    : !board.allRead || list.head.beside ? missing + ', so something new may be missing.'
     : !enough ? 'Need 24 hours of history to identify new problems.'
     : known.length !== problems.length ? 'Some problems have no first-seen time.'
     : !recent.length ? 'Nothing new' : ''
@@ -66,4 +68,22 @@ export function activityWords(audit) {
     services: 'Services made ' + services,
     results: results.join(' · '),
   }
+}
+
+export function sighting(ms, now) {
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const date = formatDay(ms)
+  const day = date === formatDay(now) ? 'Today' : date === formatDay(yesterday) ? 'Yesterday' : date
+  return day + ', ' + formatTime(ms)
+}
+
+export function subjectParts(row) {
+  const name = row.network ? row.network.addr + '/' + row.network.cidr : row.title
+  const detail = row.network ? row.title.slice(name.length) : row.zone || row.key.startsWith('zones:') ? ' · ' + row.sub : ''
+  return [name, detail]
+}
+
+export function recentNote(rows, total, note) {
+  return [total > rows.length && 'Showing the latest ' + rows.length + ' of ' + total.toLocaleString(), note].filter(Boolean).join(' · ')
 }

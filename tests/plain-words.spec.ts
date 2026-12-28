@@ -27,14 +27,15 @@ test('Incidents lists the critical one first, by name, in plain words', async ({
     signals_degraded: false, signals_total: 4, signals_truncated: false, snoozes: {},
   })));
   await page.goto('/#incidents');
-  const triage = page.locator('[data-findings]');
-  const firstRow = triage.getByRole('row').nth(1);
-  await expect(firstRow).toContainText('602 of 602 DNS zones not signed (DNSSEC)');
-  await expect(firstRow).toContainText('All DNS zones');
-  await expect(triage).toContainText('zone1.example.com.: remembers "not found" too long');
-  await expect(triage).not.toContainText('High Neg-TTL');
-  await expect(triage).not.toContainText('dns/auth_zone/uuid-1');
-  await expect(triage.getByLabel('Category')).toContainText('DNS zone timing');
+  const list = page.getByRole('table', { name: 'Needs a look' });
+  const signing = list.locator('[data-problem="b"]');
+  await expect(signing).toContainText('602 of 602 DNS zones not signed (DNSSEC)');
+  const timing = list.locator('[data-problem="a"]');
+  await timing.locator('th button').click();
+  await expect(timing).toContainText('zone1.example.com.: remembers "not found" too long');
+  await expect(timing).not.toContainText('High Neg-TTL');
+  await expect(timing).not.toContainText('dns/auth_zone/uuid-1');
+  expect((await signing.boundingBox())!.y).toBeLessThan((await timing.boundingBox())!.y);
 });
 
 test('Audit names each kind of event in words', async ({ page }) => {

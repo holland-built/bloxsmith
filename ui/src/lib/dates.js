@@ -61,7 +61,7 @@ export function howLong(seconds) {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return ''
   const m = Math.floor(Math.max(0, seconds) / 60)
   const [n, unit] = m < 60 ? [m, 'min'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : [Math.floor(m / 1440), 'day']
-  return m < 1 ? 'under 1 min' : `${n} ${unit}${unit === 'min' || n === 1 ? '' : 's'}`
+  return m < 1 ? 'under 1 min' : `${n.toLocaleString()} ${unit}${unit === 'min' || n === 1 ? '' : 's'}`
 }
 
 /** When it started: "5:21 AM" today, else "Sep 23, 2:14 PM", or "Sep 23" with `time` off. The year only when it is another one. */

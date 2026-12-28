@@ -128,7 +128,7 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if (use.state === 'ok') continue
     const value = n.addr + '/' + n.cidr
     item(use.state === 'crit' ? 2 : 3, 'network', value, n, value + ' is ' + use.pct + '% full',
-      [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id], { network: n, use })
+      [n.name, use.known && fmt(use.free) + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id], { network: n, use })
   }
   // Zones that share an issue are one line for it, each zone a link beside its
   // view; a zone with two shared issues is on both lines. An issue only one
@@ -154,7 +154,7 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if ((r.key === 'hosts-offline' && down.length) ||
         ((r.found?.category ?? r.key) === ZONES && bad.length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
-    // `window` keeps what the count covers ("in the latest 5,000 events") for Morning review.
+    // `window` keeps what the count covers ("in the latest 5,000 events").
     // The security line counts critical or high events only, so it is high.
     const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), ...secTime, window: r.sub, high: true } : {}
     add(r.sev === 'note' ? 4 : r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
@@ -215,7 +215,7 @@ export function otherPageRows({ connectors, setup, insights, offline = [] } = {}
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
   const opened = open.map((i) => pastSeconds(i.date_created))
   if (open.length) rows.push({ key: 'insights-critical',
-    affected: open.map(i => ({ name: i.name || 'No name', kind: i.threat_type || i.insight_type || i.type || i.category, id: i.insight_id })),
+    affected: open.map(i => ({ name: i.name || 'No name', kind: i.description, id: i.insight_id })),
     sev: 'crit', since: oldest(opened), longest: longestOf(opened, insights.total > insights.data.length), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
     sub: named(open.map((i) => i.name || 'No name')), href: '#security?tab=threats', action: 'Open insights' })
   return rows

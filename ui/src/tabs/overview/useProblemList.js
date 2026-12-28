@@ -23,13 +23,13 @@ export function useProblemList(list, inc) {
   const rows = all.filter(r => !r.acknowledged)
   const count = list.count == null ? null : rows.filter(r => r.sev !== 'note').length
   const change = (keys, undo) => {
-    const next = keys ? { ...marks } : {}
-    for (const m of keys ?? []) {
+    const next = { ...marks }
+    for (const m of keys) {
       if (undo) delete next[m.key]
       else next[m.key] = { ...m, at: Date.now() }
     }
     setSaved({ scope, marks: next })
     try { if (account) localStorage.setItem(storageKey(account), JSON.stringify(next)) } catch { /* For this visit only. */ }
   }
-  return { ...list, seen, rows, count, scope, signals, marks, change }
+  return { ...list, seen, rows, count, scope, change }
 }

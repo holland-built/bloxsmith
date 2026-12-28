@@ -1,4 +1,4 @@
-import { openFindings } from './findings';
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -6,19 +6,14 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-test('the severity filter sits above the findings and narrows them', async ({ page }) => {
+test('critical problems precede medium ones in Needs a look', async ({ page }) => {
   await page.goto('/#incidents');
-  const list = await openFindings(page);
-  const rows = list.locator('[data-finding]');
-  const severity = list.getByLabel('Severity');
-  await expect(rows).toHaveCount(2);
-  expect((await severity.boundingBox())!.y).toBeLessThan((await rows.first().boundingBox())!.y);
-  await severity.selectOption('crit');
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('baseline-net-c');
-  await expect(rows).not.toContainText('other.example.');
-  await list.getByRole('button', { name: 'Show all', exact: true }).click();
-  await expect(rows).toHaveCount(2);
+  const list = page.getByRole('table', { name: 'Needs a look' });
+  const labels = list.locator('td .sr-only');
+  await expect(labels.filter({ hasText: 'Critical' }).first()).toBeAttached();
+  await expect(labels.filter({ hasText: 'Medium' }).first()).toBeAttached();
+  const order = (await labels.allTextContents()).map(s => s.trim());
+  expect(order.lastIndexOf('Critical,')).toBeLessThan(order.indexOf('Medium,'));
 });
 
 const action = (id: string, status: string, priority: string) => ({
@@ -37,6 +32,7 @@ test('each IQ action says its state, open ones first, with the action that fits'
     }),
   );
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
   const rows = queue.getByRole('row');
   await expect(rows).toHaveCount(5);
@@ -61,6 +57,7 @@ test('an action with no status is counted as unknown, not as open', async ({ pag
     }),
   );
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
   await expect(queue).toContainText('0 open · 1 resolved · 1 unknown');
 });

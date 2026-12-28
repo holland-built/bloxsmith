@@ -7,25 +7,6 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-test('Daily: a subnet that reports a total of 0 is not ranked as the top capacity risk', async ({ page }) => {
-  const base = dataPayload();
-  await page.route('**/api/data*', (route) => route.fulfill({
-    json: {
-      ...base,
-      subnets: [
-        { id: 'empty', addr: 'fd10:1900::', cidr: 24, total: 0, used: 0, util: 0, site: '' },
-        { id: 'real', addr: '10.9.9.0', cidr: 24, total: 256, used: 200, util: 78, site: '' },
-      ],
-    },
-  }));
-  await page.goto('/#daily');
-  const panel = page.locator('h2', { hasText: 'Networks with the fewest free addresses' }).first().locator('xpath=ancestor::div[contains(@class,"bg-card")]');
-  await expect(panel.getByText('10.9.9.0')).toBeVisible({ timeout: 20_000 });
-  const cells = await panel.locator('[role="row"], tr').allInnerTexts();
-  const body = cells.filter((t) => /10\.9\.9\.0|fd10:1900::/.test(t));
-  expect(body[0]).toContain('10.9.9.0');
-});
-
 test('Network: IPAM Spaces bars are sized by addresses used, like the numbers beside them', async ({ page }) => {
   await page.route('**/api/csp/ipam-util', (route) => route.fulfill({
     json: {

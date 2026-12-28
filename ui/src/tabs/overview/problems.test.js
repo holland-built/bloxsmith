@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import { pageOf } from '../../lib/evidenceRows.js'
 import { attentionRows, otherPageRows } from '../../lib/inboxRows.js'
-import { ackKey, activeMarks, age, columns, findingOptions, findingPage, migrateMarks, problemRows, readMarks, signalMark } from './problems.js'
+import { ackKey, activeMarks, age, columns, migrateMarks, problemRows, readMarks, signalMark } from './problems.js'
 
 const now = Date.parse('2026-11-30T00:00:00Z')
 const stamp = now / 1000 - 2 * 86400
@@ -46,10 +46,12 @@ test('sort by severity, then longest, leaving unknown dates last and distinguish
 })
 
 test('name the threat kinds only when every threat has a recorded kind', () => {
-  const data = ['C2', 'Phishing', 'C2'].map(type => ({ severity: 'critical', type }))
+  const data = ['C2', 'Phishing', 'C2'].map(description => ({ severity: 'critical', description }))
   const cells = () => columns(otherPageRows({ insights: { data } })[0])
   assert.deepEqual(cells(), ['Critical threats, in 2 kinds', '3 threats'])
-  delete data[1].type
+  data[1].description = 'C2'
+  assert.deepEqual(cells(), ['Critical threats, in 1 kind', '3 threats'])
+  delete data[1].description
   assert.deepEqual(cells(), ['Critical threats', '3 threats'])
 })
 
@@ -70,8 +72,32 @@ test('5,000 zones are one problem and only the visible page is drawn', () => {
   assert.equal(counts.li, 3)
   assert.equal(counts.Problem, 12)
   const signals = zones.map(z => ({ ...signal, entity_id: z.id, message: z.fqdn }))
-  assert.equal(findingPage(signals, '', '', '', 0).rows.length, 12)
-  assert.equal(findingPage(signals, signal.category, 'warn', 'z4999.test', 0).total, 1)
-  const capped = findingOptions({ signals_truncated: true, incidents: [{ category: signal.category, count: 5000, severity: 'warn' }] }, [signal])
-  assert.match(capped.options[0][1], /5,000 · worst: medium/)
+  const [group] = problemRows(rows, signals, {})
+  assert.equal(group.markKeys.length, zones.length)
+})
+
+test('every server category survives missing inventory and incident summaries', () => {
+  for (const [category, entity_type, entity_id, message, severity, affects] of [
+    ['subnet-utilization', 'subnet', 'ipam/subnet/a', 'Office at 92% utilization', 'crit', '1 network'],
+    ['dns-ttl-anomaly', 'zone', signal.entity_id, 'a.test: TTL Too Low', 'warn', '1 zone'],
+    ['dhcp-expired-lease', 'lease', '192.0.2.1', 'Lease 192.0.2.1 (printer) expired', 'warn', '1 lease'],
+    ['dnssec-unsigned', 'posture', 'dnssec-posture', '1094 of 2000 DNS zones with public names not signed (DNSSEC)', 'info', 'Public DNS zones'],
+  ]) {
+    const s = { ...signal, category, entity_type, entity_id, message, severity }
+    const [row] = problemRows([], [s], { [ackKey(s)]: signalMark(s) })
+    assert.equal(row.sev, severity === 'info' ? 'note' : severity)
+    assert.equal(columns(row)[1], affects)
+    if (category === 'dnssec-unsigned') assert.match(row.title, /^1,094 of 2,000 DNS zones/)
+    assert.equal(row.affected[0].id, entity_id)
+    assert.equal(age(row, now), 'At least 2 days')
+    assert.equal(row.acknowledged, true)
+    assert.equal(age(problemRows([], [{ ...s, first_seen_unknown: true }], {})[0], now), 'Not known')
+  }
+})
+
+test('partial inventory keeps only unmatched signals in the extra row', () => {
+  const extra = { ...signal, entity_id: 'dns/auth_zone/b', detected_at: stamp + 1 }
+  const rows = problemRows([zone], [signal, extra], { [ackKey(signal)]: signalMark(signal) })
+  assert.deepEqual(rows.map(r => r.markKeys), [[signalMark(signal)], [signalMark(extra)]])
+  assert.deepEqual(rows.map(r => r.acknowledged), [true, false])
 })

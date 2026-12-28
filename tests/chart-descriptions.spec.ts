@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Page } from '@playwright/test';
@@ -54,6 +55,7 @@ const PAGES: [string, string[]][] = [
 for (const [tab, names] of PAGES) {
   test(`every chart on "${tab}" has a name and says what it shows`, async ({ page }) => {
     await page.goto(`/#${tab}`);
+    if (tab === 'incidents') await openOverviewDetails(page);
     const group = ({ dns: 'Traffic', infra: 'Health', network: 'IP spaces' } as Record<string, string>)[tab];
     if (group) await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
     if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();

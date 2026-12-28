@@ -21,14 +21,14 @@
 .ov-fold[open] > summary::before { transform:rotate(45deg); }
 .ov-fold summary small { font-weight:400; font-size:var(--text-copy); color:var(--ov-soft); }
 
-.ov-more :is(a, button), .ov-problems :is(a, button), .ov-findings :is(a, button) { color:var(--color-link); font-weight:500; cursor:pointer; }
-:is(.ov-problems, .ov-findings, .ov-unread) :is(a, button):hover { text-decoration:underline; }
-:is(.ov-problems, .ov-findings, .ov-unread) :is(a, button, input, select):focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
+.ov-more :is(a, button), .ov-problems :is(a, button) { color:var(--color-link); font-weight:500; cursor:pointer; }
+:is(.ov-problems, .ov-unread) :is(a, button):hover { text-decoration:underline; }
+:is(.ov-problems, .ov-unread) :is(a, button, input, select):focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
 .ov-scope { color:var(--color-muted); font-size:var(--text-copy); }
-:is(.ov-problems, .ov-findings) table { width:100%; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums; }
-:is(.ov-problems, .ov-findings) :is(td, th) { padding:9px 14px; vertical-align:middle; overflow-wrap:anywhere; }
-:is(.ov-problems, .ov-findings) thead th { font-size:var(--text-copy); font-weight:600; color:var(--color-muted); }
-:is(.ov-problems, .ov-findings) tbody tr { border-top:1px solid var(--color-border); }
+.ov-problems table { width:100%; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums; }
+.ov-problems :is(td, th) { padding:9px 14px; vertical-align:middle; overflow-wrap:anywhere; }
+.ov-problems thead th { font-size:var(--text-copy); font-weight:600; color:var(--color-muted); }
+.ov-problems tbody tr { border-top:1px solid var(--color-border); }
 .ov-problems tbody th { padding:0; }
 .ov-problems tbody tr:first-child { position:relative; }
 .ov-problems tbody tr:first-child:hover { background:var(--color-fill-quiet); }
@@ -42,14 +42,7 @@
 .ov-affected, .ov-affected li { display:inline; }
 .ov-affected { margin-inline-end:5px; }
 .ov-affected li + li::before { content:", "; }
-.ov-findings { margin-bottom:18px; }
-.ov-findings .ax-field { width:auto; max-width:100%; }
-.ov-findings th:first-child { width:74px; }
-.ov-findings th:nth-child(2) { width:14%; }
-.ov-findings th:nth-child(4) { width:35%; }
 @media (max-width:700px) {
   .ov-calm { padding-inline:12px; }
   .ov-problems :is(td, th, th button) { padding-inline:6px; }
-  .ov-findings { overflow:auto; }
-  .ov-findings table { min-width:680px; }
 }

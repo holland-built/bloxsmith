@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld, installFixtures } from './page-fixtures';
 import type { Locator, Page } from '@playwright/test';
@@ -51,6 +52,7 @@ for (const width of [1440]) {
     await installBaselineWorld(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const opener = page.getByRole('button', { name: 'Baseline suspicious domain' });
     await opener.focus();
     await page.keyboard.press('Enter');

@@ -32,7 +32,6 @@ for (const [hash, title, part] of PAGES) {
       'protected-names': 'Risky names', 'protected-demo': 'Practice',
     } as Record<string, string>)[hash];
     if (selected) await expect(page.getByRole('tab', { selected: true, name: selected, exact: true })).toBeVisible();
-    if (hash === 'daily') await expect(page.locator('details').filter({ has: page.locator('summary', { hasText: 'Morning review' }) }).first()).toHaveAttribute('open');
     // An old address opens the same job on Make a change.
     const stays = { selfservice: 'automate', audit: 'history', changes: 'history' }[hash] ?? hash.split('?')[0];
     expect(new URL(page.url()).hash.split('?')[0]).toBe(`#${stays}`);
@@ -152,18 +151,24 @@ test('on a phone More leaves the selected page readable', async ({ page }) => {
   await expect(more).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('Morning review starts closed and old incident links keep the full review', async ({ page }) => {
-  await page.goto('/#overview');
-  await page.locator('summary', { hasText: /^Details/ }).click();
-  const morning = page.locator('.ov-fold .ov-fold', { hasText: 'Morning review' });
-  await expect(morning).toBeVisible();
-  await expect(morning).not.toHaveAttribute('open');
-  await morning.locator('summary').click();
-  await expect(morning.locator('[data-daily-tile="zones"]')).toBeVisible();
-  await page.goto('/#incidents');
-  await expect(page.locator('[data-findings] summary')).toBeVisible();
-  await expect(page.locator('.calm-side [aria-current]')).toHaveAccessibleName('Overview');
-});
+for (const hash of ['daily', 'daily?action=baseline-action-1', 'incidents', 'incidents?severity=critical']) {
+  test('#' + hash + ' returns to the top of Overview with Details closed', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('overview.Details', 'open'));
+    await page.goto('/#overview');
+    const details = page.locator('.ov-fold').filter({ has: page.locator('summary', { hasText: /^Details/ }) });
+    await expect(details).toHaveAttribute('open');
+    await details.scrollIntoViewIfNeeded();
+    await page.goto('/#' + hash);
+    await expect(page.locator('.calm-side [aria-current]')).toHaveAccessibleName('Overview');
+    await expect(page.getByRole('heading', { name: 'New since yesterday' })).toBeVisible();
+    await expect(details).not.toHaveAttribute('open');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.getByRole('dialog', { name: 'Action detail' })).toHaveCount(0);
+    await details.locator('summary').first().click();
+    await expect(details.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+    await expect(details.getByText(/Morning review|All findings/)).toHaveCount(0);
+  });
+}
 
 test('Reports and Practice open from More and keep the selected tab on Back', async ({ page }) => {
   await page.goto('/#overview');

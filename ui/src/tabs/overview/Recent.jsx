@@ -10,7 +10,7 @@ export default function Recent() {
   return <section className="ov-recent">
     <h2>Latest changes <a href="#history">All history</a></h2>
     {audit.error || audit.data?.status === 'error' || audit.data?.permission_denied ? <p>Couldn’t read changes</p> :
-      !lines.length ? <p>{audit.loading ? 'Checking…' : audit.data?.truncated ? `No changes in the latest ${ROW_CAP} events` : 'No recent changes'}</p> :
+      !lines.length ? <p>{audit.loading ? 'Checking…' : audit.data?.truncated ? `No changes in the latest ${ROW_CAP.toLocaleString()} events` : 'No recent changes'}</p> :
         <div className="ov-lines">{lines.map(({ row: r, auto }, i) => auto ?
           <div className="ov-change" data-automatic="" key="auto">
             <small title={formatDay(auto.newestTs)}>{formatTime(auto.newestTs)}</small>

@@ -7,7 +7,7 @@ import { installFixtures, installBaselineWorld, ALL_PAGES, FIXED_NOW } from './p
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 
 const DATA_PAGES = [
-  'overview', 'daily', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security',
+  'overview', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security',
   'infra', 'assets', 'incidents', 'audit', 'changes',
 ];
 const NO_DATA_PAGES = [

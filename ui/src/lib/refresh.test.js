@@ -116,7 +116,7 @@ function pageReader(file, name, scope = {}) {
   return new Function(...Object.keys(scope), `${fn}; return ${name}`)(...Object.values(scope))
 }
 
-for (const page of ['Infra', 'overview/MorningReport']) {
+for (const page of ['Infra']) {
   test(`held ${page} slices survive a failed refresh`, () => {
     const sliceState = pageReader('./data.js', 'sliceState')
     const feedStatus = pageReader(`../tabs/${page}.jsx`, 'feedStatus', { sliceState })
@@ -221,7 +221,6 @@ function pageExpression(page, pattern, scope) {
 for (const [page, name, feedName, data, badData] of [
   ['Infra', 'failed', 'hostMetrics', { availability: 'ok', metrics: [{}] }, { availability: 'error' }],
   ['Infra', 'dead', 'feed', [{ availability: 'ok' }], [{ availability: 'error' }]],
-  ['overview/MorningReport', 'secDead', 'sec', { availability: 'ok' }, { availability: 'error' }],
 ]) {
   test(`${page} ${feedName} retains held data but rejects failed payloads`, () => {
     const pattern = new RegExp(`const ${name} = (${name === 'dead' ? '!feed.loading' : ''}[^\\n]+)`)

@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
 
 // Overview left this list on 2026-11-09: its only DataTable is License
 // Inventory, which the test server leaves empty.
-const TABS = ['daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit'];
+const TABS = ['network', 'dns', 'security', 'infra', 'incidents', 'audit'];
 
 // The four widths the sizing model was measured against. 1024 is the md
 // breakpoint (4 tracks), the rest are xl (6 tracks) with very different track

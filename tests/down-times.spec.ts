@@ -132,7 +132,7 @@ test('the other pages say it in the same words, and only where there is a time',
   await page.route('**/api/hub/health*', (r) => json(r, [{ name: 'DNS', status: 'warn', statusLabel: '0 of 1 up', meta: '1 stopped', availability: 'ok', not_running: [{ name: 'DNS', state: 'stopped', host: 'hq-ns1', ip: '10.40.0.1', first_seen: seen }] }]));
   await page.route('**/api/item/network?*', (r) => json(r, { availability: 'ok', rows: [{ id: 'ipam/subnet/x', address: '10.20.1.0', cidr: 24, name: 'Branch Wi-Fi', utilization: { utilization: 79, total: 254, used: 201, free: 53 } }] }));
   let asked = 0;
-  await page.route('**/api/incidents*', (r) => { asked++; return json(r, { signals: [{ category: 'subnet-utilization', severity: 'medium', entity_type: 'subnet', entity_id: 'ipam/subnet/x', entity_name: 'Branch Wi-Fi', message: 'Branch Wi-Fi at 79% utilization', detected_at: seen }], signals_total: 1, categories: [], _meta: {} }); });
+  await page.route('**/api/incidents*', (r) => { asked++; return json(r, { incidents: [], signals: [{ category: 'subnet-utilization', severity: 'medium', entity_type: 'subnet', entity_id: 'ipam/subnet/x', entity_name: 'Branch Wi-Fi', message: 'Branch Wi-Fi at 79% utilization', detected_at: seen }], signals_total: 1, categories: [], _meta: {} }); });
 
   await page.goto('/#assets?tab=connections');
   await expect(page.locator('main')).toContainText(/Failing for 10 days, first seen Dec 22, 2025/, { timeout: 20_000 });
@@ -148,5 +148,5 @@ test('the other pages say it in the same words, and only where there is a time',
   await expect(page.locator('[data-item-details]')).toContainText('79% full');
   expect(asked).toBe(0); // a network's page does not read the whole list of incidents
   await page.goto('/#incidents');
-  await expect(page.locator('main')).toContainText('10 days');
+  await expect(page.locator('[data-problem="signals:subnet-utilization:warn"] [data-age]')).toContainText('10 days');
 });

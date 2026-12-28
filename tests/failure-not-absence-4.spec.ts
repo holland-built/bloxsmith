@@ -65,12 +65,6 @@ const CARD = 'xpath=ancestor::div[contains(@class,"bg-card")]';
 function card(page: import('@playwright/test').Page, title: string | RegExp) {
   return page.locator('h2', { hasText: title }).first().locator(CARD);
 }
-/** A headline tile: the label's parent is the tile, which holds the value and its note. */
-// One of Daily's three count tiles (Subnets, Hosts, DNS zones), by its key.
-function kpi(page: import('@playwright/test').Page, key: 'subnets' | 'hosts' | 'zones') {
-  return page.locator(`[data-daily-tile="${key}"]`);
-}
-
 // ---------- 1. Overview ← /api/data (whole request dead) ----------
 
 test.describe('Overview → service board (/api/data empty)', () => {
@@ -167,133 +161,9 @@ test.describe('Infra → Host Status + the Servers list (their reads down)', () 
   });
 });
 
-// ---------- 4. Daily ← /api/data ----------
-
-test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data down)', () => {
-  test('a dead /api/data never says "all hosts online" and prints no 0 counts', async ({ page }) => {
-    await page.route('**/api/data*', dead);
-    await page.goto('/#daily');
-
-    await expect(page.getByText('all hosts online')).toHaveCount(0);
-    await expect(page.getByText('no DNS zone issues')).toHaveCount(0);
-
-    const hosts = card(page, 'Hosts needing attention');
-    await expect(hosts.getByText("Couldn't load Host information")).toBeVisible();
-    // An unknown count is left out, not shown as a dash or a 0 (screen audit A11).
-    await expect(hosts.getByText(/listed$/)).toHaveCount(0);
-
-    const zones = card(page, 'DNS zone issues');
-    await expect(zones.getByText("Couldn't load DNS zone information")).toBeVisible();
-
-    await expect(card(page, 'Networks with the fewest free addresses').getByText("Couldn't load Network information")).toBeVisible();
-
-    // All three counts dead: one message with Try again in place of three
-    // red words, and still no 0 and no Healthy (screen audit A11).
-    const issues = card(page, 'Open issues');
-    await expect(issues.getByText("Couldn't load Inventory information")).toBeVisible();
-    for (const key of ['subnets', 'hosts', 'zones'] as const) await expect(kpi(page, key)).toHaveCount(0);
-    await expect(issues.getByText('0', { exact: true })).toHaveCount(0);
-    await expect(issues.getByText('Healthy', { exact: true })).toHaveCount(0);
-  });
-
-  test('a genuinely empty tenant says there are none, never that they are all fine, and 0 counts', async ({ page }) => {
-    await page.route('**/api/data*', (route) =>
-      fulfillJson(route, dataPayload({ totals: { subnets: 0, subnetsCrit: 0, subnetsWarn: 0, hosts: 0, degraded: false }, meta: { subnets: 'empty', hosts: 'empty', zones: 'empty' } })),
-    );
-    await page.goto('/#daily');
-
-    const hosts = card(page, 'Hosts needing attention');
-    await expect(hosts.getByText('No hosts found', { exact: true })).toBeVisible();
-    await expect(hosts.getByText('0 listed', { exact: true })).toBeVisible();
-    await expect(hosts.getByText("Couldn't load Host information")).toHaveCount(0);
-
-    const zones = card(page, 'DNS zone issues');
-    await expect(zones.getByText('No DNS zones found', { exact: true })).toBeVisible();
-
-    for (const key of ['subnets', 'hosts', 'zones'] as const) {
-      const row = kpi(page, key);
-      await expect(row.getByText('0', { exact: true })).toBeVisible();
-      await expect(row.getByText('unavailable', { exact: true })).toHaveCount(0);
-    }
-  });
-});
-
-test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
-  test('a first read still in flight shows no count and "Not read yet", never a 0 or "Healthy"', async ({ page }) => {
-    // Never answered: both feeds stay on their first read for the whole test.
-    await page.route('**/api/data*', () => {});
-    await page.route('**/api/hub/security*', () => {});
-    await page.goto('/#daily');
-
-    await expect(card(page, 'Security, last hour').getByText(/events/)).toHaveCount(0);
-    await expect(card(page, 'Hosts needing attention').getByText(/listed$/)).toHaveCount(0);
-    await expect(page.locator('[data-last-read]')).toHaveText('Not read yet');
-    await expect(page.getByText('0 events', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('0 listed', { exact: true })).toHaveCount(0);
-    await expect(page.locator('[data-daily-tile]')).toHaveCount(0);
-    await expect(page.getByText('Healthy', { exact: true })).toHaveCount(0);
-  });
-
-  test('a refresh that fails after a good read marks the kept rows as old', async ({ page }) => {
-    await page.clock.install();
-    let fail = false;
-    await page.route('**/api/data*', (route) => (fail ? dead(route) : fulfillJson(route, dataPayload({
-      hosts: [{ id: 'h1', name: 'host-down', ip: '10.0.0.1', status: 'offline', type: 'Host' }],
-      zones: [{ id: 'z1', fqdn: 'bad.example.', issues: ['High Neg-TTL'] }],
-      subnets: [{ id: 's1', addr: '10.1.0.0', cidr: 24, total: 256, used: 250, util: 98, site: 'x' }],
-    }))));
-    await page.goto('/#daily');
-    // The review opens inside Overview, whose own problem list names the host
-    // too, and sooner: wait for the review's row, so the good read is the review's.
-    const down = card(page, 'Hosts needing attention').getByText('host-down');
-    await expect(down).toBeVisible();
-    await expect(page.getByText('The last refresh failed.', { exact: false })).toHaveCount(0);
-
-    fail = true;
-    await page.clock.runFor(31_000); // past the 30s poll
-    for (const title of ['Networks with the fewest free addresses', 'Hosts needing attention', 'DNS zone issues']) {
-      await expect(card(page, title).getByText(/The last refresh failed\. These rows are from the previous read\./)).toBeVisible();
-    }
-    await expect(down).toBeVisible();
-  });
-
-  test('current rows from a slice read only in part are not called old', async ({ page }) => {
-    await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({
-      subnets: [{ id: 's1', addr: '10.1.0.0', cidr: 24, total: 256, used: 250, util: 98, site: 'x' }],
-      meta: { subnets: 'error' },
-    })));
-    await page.goto('/#daily');
-    await expect(card(page, 'Networks with the fewest free addresses').getByText('10.1.0.0')).toBeVisible();
-    await expect(page.getByText('The last refresh failed.', { exact: false })).toHaveCount(0);
-  });
-
-  // Since 2026-11-10 it counts offline or error hosts only, the rule Overview
-  // and Best practices use, so degraded and pending hosts are not in it.
-  test('the Hosts tile opens Infra filtered to the same hosts it counted', async ({ page }) => {
-    const hosts = [
-      { id: 'a', name: 'up-1', status: 'online', type: 'Host' },
-      { id: 'b', name: 'off-1', status: 'offline', type: 'Host' },
-      { id: 'c', name: 'deg-1', status: 'degraded', type: 'Host' },
-      { id: 'd', name: 'pend-1', status: 'pending', type: 'Host' },
-    ];
-    await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ hosts })));
-    await page.route('**/api/csp/host-triage*', (route) => fulfillJson(route, triage(hosts)));
-    await page.goto('/#daily');
-    await expect(kpi(page, 'hosts').getByText('1', { exact: true })).toBeVisible();
-
-    await kpi(page, 'hosts').getByRole('link', { name: 'Hosts', exact: true }).click();
-    await expect(page).toHaveURL(/#infra\?status=offline/);
-    const inventory = page.locator('[data-panel-id="infra-host-inventory"]');
-    await expect(inventory.locator('[data-landing-filter]')).toContainText('1 server offline.');
-    await expect(inventory.locator('tbody tr')).toHaveCount(1);
-    await expect(inventory.getByText('off-1')).toBeVisible();
-    await expect(inventory.getByText('up-1')).toHaveCount(0);
-  });
-});
-
 // ---------- 5. Incidents ← /api/incidents ----------
 
-test.describe('Overview → All findings (/api/incidents down)', () => {
+test.describe('Overview → Needs a look (/api/incidents down)', () => {
   const CLEAN = {
     incidents: [], snoozes: {}, signals: [], signals_total: 0, signals_truncated: false,
     _meta: { subnets: 'ok', zones: 'ok', leases: 'ok' }, signals_degraded: false,
@@ -306,52 +176,18 @@ test.describe('Overview → All findings (/api/incidents down)', () => {
     await page.route('**/api/incidents*', dead);
     await page.goto('/#incidents');
 
-    const findings = page.locator('[data-findings]');
-    await expect(findings).toContainText('Findings not checked');
-    await expect(findings.locator('[data-triage-count], select, [data-finding]')).toHaveCount(0);
+    const findings = page.getByRole('region', { name: 'Needs a look' });
+    await expect(findings).toContainText('Incidents not checked');
+    await expect(findings).not.toContainText(/Critical 0|High 0|Medium 0|Low 0/);
     await expect(findings).not.toContainText(/0 findings|All clear/);
   });
 
-  test('a genuinely clean read shows the real zero', async ({ page }) => {
+  test('a clean incident read leaves no incident warning', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
-    const findings = page.locator('[data-findings]');
-    await expect(findings.locator('[data-triage-count]')).toHaveText('0 findings');
-    await expect(findings).not.toContainText(/not checked|not fully checked/i);
-  });
-});
-
-// ---------- 6. Daily → Security Today ← /api/hub/security ----------
-
-test.describe('Daily → Security Today (/api/hub/security down)', () => {
-  const EMPTY_OK = {
-    events: [], counts: { critical: 0, high: 0, medium: 0, low: 0 },
-    blocked: 0, logged: 0, total: 0, availability: 'ok',
-    // The real server always sends these (go/internal/dashboard/hub.go). Daily
-    // shows a count only when `counted` says what its totals cover.
-    counted: 0, returned: 0, truncated: false,
-  };
-
-  test('a 500 shows the unavailable state and no event count, not "0 events"', async ({ page }) => {
-    await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload()));
-    await page.route('**/api/hub/security*', dead);
-    await page.goto('/#daily');
-
-    const sec = card(page, 'Security, last hour');
-    await expect(sec.getByText("Couldn't load Threat information")).toBeVisible();
-    await expect(sec.getByText(/events/)).toHaveCount(0);
-    await expect(sec.getByText('critical', { exact: true })).toHaveCount(0);
-  });
-
-  test('a genuinely quiet day still shows the zeroed chip grid and "0 events"', async ({ page }) => {
-    await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload()));
-    await page.route('**/api/hub/security*', (route) => fulfillJson(route, EMPTY_OK));
-    await page.goto('/#daily');
-
-    const sec = card(page, 'Security, last hour');
-    await expect(sec.getByText('0 events', { exact: true })).toBeVisible();
-    await expect(sec.getByText('critical', { exact: true })).toBeVisible();
-    await expect(sec.getByText("Couldn't load Threat information")).toHaveCount(0);
+    const findings = page.getByRole('region', { name: 'Needs a look' });
+    await expect(findings.getByRole('status').first()).toHaveText(/^(?!Checking).+/);
+    await expect(findings).not.toContainText(/Incidents.*not (fully )?checked/i);
   });
 });
 

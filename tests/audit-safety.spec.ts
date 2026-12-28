@@ -1,4 +1,4 @@
-import { openFindings } from './findings';
+import { openOverviewDetails } from './overview-details';
 import { pickOption } from './pick-option';
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings as openSheet } from './fixtures';
@@ -217,18 +217,24 @@ for (const [name, path, remove, keep] of [
   });
 }
 
-test('4. clearing seen marks takes two steps', async ({ page }) => {
+test('4. restoring one seen problem leaves the other one seen', async ({ page }) => {
   await page.goto('/#incidents');
-  const panel = await openFindings(page);
-  const box = panel.getByRole('checkbox').first();
-  await box.check();
-  await panel.getByRole('button', { name: 'Clear seen marks', exact: true }).click();
-  await expect(box).toBeChecked();
-  await panel.getByRole('button', { name: 'Keep seen marks', exact: true }).click();
-  await expect(box).toBeChecked();
-  await panel.getByRole('button', { name: 'Clear seen marks', exact: true }).click();
-  await panel.getByRole('button', { name: 'Confirm clear seen marks', exact: true }).click();
-  await expect(box).not.toBeChecked();
+  const list = page.getByRole('table', { name: 'Needs a look' });
+  const first = list.locator('[data-problem]').first();
+  await expect(first).toBeVisible();
+  const key = await first.getAttribute('data-problem');
+  for (let i = 1; i <= 2; i++) {
+    await first.locator('th button').click();
+    await first.getByRole('button', { name: 'Mark as seen' }).click();
+    await expect(page.getByRole('button', { name: i + ' seen' })).toBeVisible();
+  }
+  await page.getByRole('button', { name: '2 seen' }).click();
+  const seen = page.getByRole('table', { name: 'Seen problems' });
+  const restored = seen.locator(`[data-problem="${key}"]`);
+  await restored.locator('th button').click();
+  await restored.getByRole('button', { name: 'Mark as unseen' }).click();
+  await expect(list.locator(`[data-problem="${key}"]`)).toBeVisible();
+  await expect(seen.locator('[data-problem]')).toHaveCount(1);
 });
 
 test('7. a failed list never says there is nothing', async ({ page }) => {
@@ -262,10 +268,13 @@ for (const status of [401, 403]) {
   test(`9. a ${status} on a whole feed says no permission, not unavailable`, async ({ page }) => {
     await page.route('**/api/incidents*', (r) => json(r, { error: 'denied' }, status));
     await page.goto('/#incidents');
-    const panel = await openFindings(page);
+    const panel = page.getByRole('region', { name: 'Needs a look' });
     await expect(panel).toContainText('No permission to read findings');
-    await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-    await expect(panel.locator('[data-triage-count]')).toHaveCount(0);
+    await expect(panel).not.toContainText(/All clear|0 findings/);
+    await openOverviewDetails(page);
+    const failed = page.locator('[data-failed-source="incidents"]');
+    await expect(failed).toContainText(/permission/i);
+    await expect(failed.getByRole('button', { name: /Try again/ })).toHaveCount(0);
   });
 }
 
@@ -521,6 +530,7 @@ test('R4. Changes still says unavailable for any other audit failure', async ({ 
 test('R5. a refused IQ Actions read is a permission problem and keeps its reason', async ({ page }) => {
   await page.route(/\/api\/actions(\?.*)?$/, (r) => json(r, { actions: [], unavailable: REFUSED, availability: 'error' }));
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
   await expect(queue.getByText(REFUSED)).toBeVisible();
   await expect(queue.getByText('No permission')).toBeVisible();

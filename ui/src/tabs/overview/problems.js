@@ -1,7 +1,7 @@
 import { howLong, problemTime } from '../../lib/dates.js'
-import { pageOf } from '../../lib/evidenceRows.js'
+import { inboxRows } from '../../lib/inboxRows.js'
 import { itemHref } from '../../lib/itemHref.js'
-import { categoryWord, subjectName } from '../../lib/plainWords.js'
+import { plainMessage, subjectName } from '../../lib/plainWords.js'
 
 const fmt = n => n.toLocaleString()
 const plural = (n, noun) => n === 1 ? noun : noun + 's'
@@ -33,7 +33,7 @@ export function columns(r) {
   if (r.key === 'insights-critical') {
     const kinds = new Set(r.affected.map(i => i.kind))
     const known = [...kinds].every(k => typeof k === 'string' && k.trim())
-    return [plural(n, 'Critical threat') + (known && kinds.size > 1 ? ', in ' + count(kinds.size, 'kind') : ''), count(n, 'threat')]
+    return [plural(n, 'Critical threat') + (known && kinds.size ? ', in ' + count(kinds.size, 'kind') : ''), count(n, 'threat')]
   }
   if (r.key === 'security') return ['Critical or high security events', (r.cut ? 'At least ' : '') + count(r.eventCount, 'event')]
   if (r.health && n) return [r.title, (r.partial ? 'At least ' : '') + count(n, 'service')]
@@ -42,6 +42,9 @@ export function columns(r) {
   if (r.key === 'setup-high') return ['High priority setup ' + plural(n, 'problem'), count(n, 'check')]
   if (r.license) return [r.sub, '1 license']
   if (r.found?.category === 'dhcp-expired-lease') return ['Expired DHCP leases', count(r.found.count, 'lease')]
+  if (r.found?.category === 'subnet-utilization') return [r.title, count(r.found.count, 'network')]
+  if (r.found?.category === 'dns-ttl-anomaly') return [r.title, count(r.found.count, 'zone')]
+  if (r.found?.category === 'dnssec-unsigned') return [r.title, 'Public DNS zones']
   return [r.title, r.service || 'Not known']
 }
 
@@ -66,12 +69,12 @@ export function marked(marks, mark) {
   return !!saved && saved.message === mark.message && rank(saved.severity) <= rank(mark.severity)
 }
 
-export function subject(s) {
+function subject(s) {
   const name = subjectName(s)
   const id = s.entity_id
   const kind = s.entity_type === 'zone' && id?.startsWith('dns/auth_zone/') ? 'zone'
     : s.entity_type === 'subnet' && id?.startsWith('ipam/subnet/') ? 'network' : null
-  return { name, href: kind && itemHref({ kind, value: name, id }) }
+  return { name, id, status: plainMessage(s.message), href: kind && itemHref({ kind, value: name, id }) }
 }
 
 // Fold large sets of networks by their actual utilization band. All addresses
@@ -109,10 +112,13 @@ export function problemRows(rows, signals, marks) {
       byEntity.set(category + '|' + s.entity_id, s)
     }
   }
-  return groupNetworks(rows).map(r => {
-    const category = r.network ? 'subnet-utilization' : r.zone || r.zones ? 'dns-ttl-anomaly' : r.found?.category
-    const affected = r.affected ?? r.zones ?? (r.zone ? [{ id: r.zone.id, name: r.title, href: r.href, view: r.zone.view }] : null)
-    const own = affected && category ? affected.map(a => byEntity.get(category + '|' + a.id)).filter(Boolean) : byCategory.get(category) ?? []
+  const remaining = new Set(signals)
+  function problem(r, own, affected) {
+    let seen = r.seen
+    for (const s of own) {
+      remaining.delete(s)
+      if (!s.first_seen_unknown && s.detected_at > 0 && (!seen || s.detected_at < seen)) seen = s.detected_at
+    }
     const items = affected ?? own.map(subject)
     const markKeys = own.map(signalMark)
     // An incomplete or missing set of signals cannot dismiss an entire group.
@@ -122,47 +128,30 @@ export function problemRows(rows, signals, marks) {
     }
     const sev = own.reduce((worst, item) => rank(item.severity) < rank(worst) ? level(item.severity) : worst,
       r.sev === 'warn' && r.high ? 'high' : r.sev)
-    return { ...r, sev, affected: items, markKeys, acknowledged: markKeys.every(m => marked(marks, m)) }
-  }).sort((a, b) => rank(a.sev) - rank(b.sev) || start(a) - start(b))
-}
-
-export function findingPage(signals, category, severity, filter, at, sort) {
-  const query = filter.trim().toLowerCase()
-  const rows = signals.filter(s => (!category || s.category === category) && (!severity || level(s.severity) === severity) &&
-    (!query || [s.entity_id, s.message, s.category, categoryWord(s.category)].some(v => String(v || '').toLowerCase().includes(query))))
-  const compare = (a, b) => {
-    const time = (a.first_seen_unknown ? Infinity : a.detected_at || Infinity) - (b.first_seen_unknown ? Infinity : b.detected_at || Infinity)
-    if (sort?.key === 'How long') return time
-    if (sort?.key === 'Subject') return subjectName(a).localeCompare(subjectName(b))
-    if (sort?.key === 'Category') return categoryWord(a.category).localeCompare(categoryWord(b.category))
-    return rank(a.severity) - rank(b.severity) || time
+    return { ...r, sev, seen, affected: items, markKeys, acknowledged: markKeys.every(m => marked(marks, m)) }
   }
-  rows.sort((a, b) => sort?.reverse ? compare(b, a) : compare(a, b))
-  return { ...pageOf(rows, at), total: rows.length }
-}
+  const result = groupNetworks(rows).map(r => {
+    const category = r.network ? 'subnet-utilization' : r.zone || r.zones ? 'dns-ttl-anomaly' : r.found?.category ?? r.key
+    const affected = r.affected ?? r.zones ?? (r.zone ? [{ id: r.zone.id, name: r.title, href: r.href, view: r.zone.view }] : null)
+    const own = affected && category ? affected.map(a => byEntity.get(category + '|' + a.id)).filter(Boolean) : byCategory.get(category) ?? []
+    return problem(r, own, affected)
+  })
 
-export function findingOptions(data, signals) {
-  const totals = {}, categories = new Map()
-  for (const i of data?.incidents ?? []) categories.set(i.category, { total: i.count, worst: i.severity, counts: {}, n: 0 })
-  for (const s of signals) {
-    const k = level(s.severity)
-    totals[k] = (totals[k] || 0) + 1
-    if (!categories.has(s.category)) categories.set(s.category, { counts: {}, n: 0 })
-    const entry = categories.get(s.category)
-    entry.n++
-    entry.counts[k] = (entry.counts[k] || 0) + 1
+  // Inventory may cover only some of the entities in an incident. Keep
+  // unmatched signals together by category and severity, including notes.
+  const groups = new Map()
+  for (const s of remaining) {
+    const key = 'signals:' + s.category + ':' + level(s.severity)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(s)
   }
-  const options = []
-  for (const [key, entry] of categories) {
-    const { counts, n, total, worst } = entry
-    if (!data?.signals_truncated && !n) continue
-    const split = data?.signals_truncated || counts.unknown ? 'worst: ' + levels[level(worst)].toLowerCase()
-      : Object.keys(levels).filter(k => counts[k]).map(k => fmt(counts[k]) + ' ' + levels[k].toLowerCase()).join(', ')
-    options.push([key, [categoryWord(key), fmt(data?.signals_truncated ? total ?? n : n), split].join(' · ')])
+  for (const [key, own] of groups) {
+    const found = { key, category: own[0].category, severity: level(own[0].severity), count: own.length }
+    const [row] = inboxRows({ incidents: [found], signals: own })
+    result.push(problem({ ...row, found, action: 'Open' }, own))
   }
-  return { options, totals }
+  return result.sort((a, b) => rank(a.sev) - rank(b.sev) || start(a) - start(b))
 }
-
 
 // Old marks have no account field. Move only exact matches and consume each
 // once, so changing accounts cannot apply the same mark to another tenant.

@@ -64,7 +64,8 @@ export function plainMessage(text) {
   s = s.replace(/^(\d+) dnssec unsigned$/, (_, n) => `${n} DNS ${n === '1' ? 'zone' : 'zones'} not signed`)
   s = s.replace(/ at (\d+)% utilization$/, ' is $1% full')
   s = s.replace(/ DNS zones( with public names)? unsigned \(DNSSEC\)$/, (_, pub) => ` DNS zones${pub || ''} not signed (DNSSEC)`)
-  return s
+  return s.replace(/^(\d+) of (\d+) DNS zones/, (_, n, total) =>
+    Number(n).toLocaleString('en-US') + ' of ' + Number(total).toLocaleString('en-US') + ' DNS zones')
 }
 
 const EVENT = {

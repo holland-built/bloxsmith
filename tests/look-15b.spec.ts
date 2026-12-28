@@ -10,7 +10,6 @@ const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, cont
 const GONE = 'overview-key-numbers';
 const PANELS = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
 const fold = (page: Page) => page.locator('.ov-fold summary', { hasText: /^Charts/ });
-// Morning review is a third, closed section with its own panels; these tests are about the other two.
 const folds = (page: Page) => page.locator('.ov-fold summary', { hasText: /^(Charts|Details)/ });
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
 const rows = (page: Page) => page.locator('[data-problem]');

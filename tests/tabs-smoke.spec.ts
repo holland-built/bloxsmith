@@ -6,7 +6,7 @@ import { installFixtures, ALL_PAGES, FIXED_NOW } from './page-fixtures';
 // not just the initial mount.
 //
 const TABS = [
-  'overview', 'daily', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
+  'overview', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
   'audit', 'changes', 'automate', 'made', 'ai', 'chart',
 ];
 
