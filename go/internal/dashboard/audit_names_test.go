@@ -21,8 +21,8 @@ func TestAuditNames(t *testing.T) {
 	if f := auditCollections["addressservice"].fields; f != "id,address,names,space" {
 		t.Error(f)
 	}
-	named := map[string]any{"address": "192.0.2.1", "names": []any{map[string]any{"name": "printer", "type": "user"}}}
-	if got := auditName("addressservice", named); got != "192.0.2.1 (printer)" {
+	named := map[string]any{"address": "192.0.2.1", "names": []any{map[string]any{"name": "printer.example.", "type": "user"}}}
+	if got := auditName("addressservice", named); got != "192.0.2.1 (printer.example)" {
 		t.Error(got)
 	}
 	if got := auditName("addressservice", map[string]any{"address": "192.0.2.1"}); got != "192.0.2.1" {

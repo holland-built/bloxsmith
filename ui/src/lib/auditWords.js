@@ -226,7 +226,11 @@ const isPortalJob = (row) => String(row?.user ?? '').trim().split(/\s+/).join(' 
  */
 const letters = (v) => String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')
 // A real row names the check in its action (VALIDATEACCOUNT on resource apiservice).
-export const isAccountCheck = (row) => letters(row?.action) === 'validateaccount' || ['validateaccount', 'validateaccountapi'].includes(letters(row?.resource))
+// Two more change nothing: somebody switching into the account (IMPERSONATE on
+// resource sessions, 274 of one account's 275 rows by people) and the
+// Portal reading its appliance list.
+export const isAccountCheck = (row) => ['validateaccount', 'readapplianceinventory'].includes(letters(row?.action))
+  || (letters(row?.action) === 'impersonate' && letters(row?.resource) === 'sessions') || ['validateaccount', 'validateaccountapi'].includes(letters(row?.resource))
 
 /** A read ("GET", "list…"), which changes nothing. */
 export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())

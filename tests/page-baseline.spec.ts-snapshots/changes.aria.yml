@@ -58,22 +58,22 @@
           - cell "Failed"
           - cell "4:00 AM Out of hours"
       - rowgroup "IP address":
-        - row "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM":
-          - rowheader "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM":
-            - heading "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM" [level=2]:
-              - button "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM"
+        - row "IP address · automatic 2+ · 1 failed Newest 11:00 AM":
+          - rowheader "IP address · automatic 2+ · 1 failed Newest 11:00 AM":
+            - heading "IP address · automatic 2+ · 1 failed Newest 11:00 AM" [level=2]:
+              - button "IP address · automatic 2+ · 1 failed Newest 11:00 AM"
       - rowgroup "Network":
-        - row "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM":
-          - rowheader "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM":
-            - heading "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM" [level=2]:
-              - button "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM"
+        - row "Network · automatic 1+ Newest 10:00 AM":
+          - rowheader "Network · automatic 1+ Newest 10:00 AM":
+            - heading "Network · automatic 1+ Newest 10:00 AM" [level=2]:
+              - button "Network · automatic 1+ Newest 10:00 AM"
       - rowgroup "DNS record":
-        - row "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM":
-          - rowheader "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM":
-            - heading "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM" [level=2]:
-              - button "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM"
+        - row "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM":
+          - rowheader "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM":
+            - heading "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM" [level=2]:
+              - button "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM"
       - rowgroup "DNS zone":
-        - row "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM":
-          - rowheader "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM":
-            - heading "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM" [level=2]:
-              - button "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM"
+        - row "DNS zone · automatic 1+ Newest 6:00 AM":
+          - rowheader "DNS zone · automatic 1+ Newest 6:00 AM":
+            - heading "DNS zone · automatic 1+ Newest 6:00 AM" [level=2]:
+              - button "DNS zone · automatic 1+ Newest 6:00 AM"

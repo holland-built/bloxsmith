@@ -65,6 +65,16 @@ func TestIsAccountCheckRealShape(t *testing.T) {
 	if !isAccountCheck("VALIDATEACCOUNT", "apiservice") {
 		t.Fatal("a real account check (action VALIDATEACCOUNT on apiservice) was not recognised")
 	}
+	// Switching into the account and reading the appliance list change nothing.
+	for _, c := range []struct {
+		action, resource string
+		want             bool
+	}{{"IMPERSONATE", "sessions", true}, {"READAPPLIANCEINVENTORY", "dnsfirewallapi", true},
+		{"IMPERSONATE", "user", false}, {"DELETE", "sessions", false}} {
+		if got := isAccountCheck(c.action, c.resource); got != c.want {
+			t.Errorf("isAccountCheck(%q, %q) = %v", c.action, c.resource, got)
+		}
+	}
 	if isAccountCheck("CREATE", "apiservice") {
 		t.Fatal("another apiservice action was taken for an account check")
 	}

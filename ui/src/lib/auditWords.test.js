@@ -229,3 +229,11 @@ test('History lookup keys keep types separate and never use an audit entry ID', 
   assert.deepEqual(batches.map(b => [b.type, b.ids.length]), [['auth_zone', 50], ['auth_zone', 1], ['range', 1]])
   assert.deepEqual(batches[2].ids, [id])
 })
+
+test('switching into the account and reading the appliance list are not changes', async () => {
+  const { isAccountCheck } = await import('./auditWords.js')
+  assert.equal(isAccountCheck({ action: 'IMPERSONATE', resource: 'sessions' }), true)
+  assert.equal(isAccountCheck({ action: 'READAPPLIANCEINVENTORY', resource: 'dnsfirewallapi' }), true)
+  assert.equal(isAccountCheck({ action: 'IMPERSONATE', resource: 'user' }), false)
+  assert.equal(isAccountCheck({ action: 'DELETE', resource: 'sessions' }), false)
+})

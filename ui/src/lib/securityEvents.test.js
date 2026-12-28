@@ -193,3 +193,8 @@ test('a filter over part of the counted events says what it looked in', () => {
   assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, true), 'Searched the newest 50 of 5,000 events so far. Checking the rest…')
   assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, false), 'Searched only the newest 50 of 5,000 events. The rest could not be read.')
 })
+
+test('a detect only or default policy action is said in words', () => {
+  assert.equal(events.responseOf('LOG_DETECTONLY').word, 'Detect only')
+  assert.equal(events.responseOf('Default').word, 'Default action')
+})

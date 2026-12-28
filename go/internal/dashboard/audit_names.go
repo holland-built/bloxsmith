@@ -77,7 +77,7 @@ func auditName(kind string, r map[string]any) string {
 	// An IPAM address holds a list of names, each with its type.
 	for _, n := range asSlice(r["names"]) {
 		if name == "" {
-			name = strings.TrimSpace(getStr(asMap(n)["name"]))
+			name = strings.TrimSuffix(strings.TrimSpace(getStr(asMap(n)["name"])), ".")
 		}
 	}
 	switch kind {

@@ -14,10 +14,12 @@ const RESPONSES = {
   block: { word: 'Blocked', tone: 'ok', said: 'The request was stopped before the website could open.' },
   log: { word: 'Logged', tone: 'warn', said: 'The request was recorded and went through. It was not stopped.' },
   allow: { word: 'Allowed', tone: 'neutral', said: 'The request was allowed through. It was not stopped.' },
+  'log detectonly': { word: 'Detect only', tone: 'neutral', said: 'Infoblox did not say whether this request was stopped.' },
+  default: { word: 'Default action', tone: 'neutral', said: 'Infoblox did not say whether this request was stopped.' },
   redirect: { word: 'Redirected', tone: 'ok', said: 'The request was sent to another page instead of the website. The blocked count includes it.' },
 }
 export function responseOf(action) {
-  const a = text(action).toLowerCase()
+  const a = text(action).toLowerCase().replaceAll('_', ' ')
   if (RESPONSES[a]) return RESPONSES[a]
   if (!a) return { word: 'Not reported', tone: 'neutral', said: 'Infoblox did not say what happened to this request.' }
   return { word: a[0].toUpperCase() + a.slice(1), tone: 'neutral', said: 'Infoblox did not say whether this request was stopped.' }

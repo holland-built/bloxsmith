@@ -440,15 +440,16 @@ function AutomaticGroup({ group, partial, searching, renderRow }) {
   const [all, setAll] = useState(false)
   const rows = all ? group.rows : group.rows.filter((r, i) => i < FIRST || isDeletion(r) || isFailure(r))
   const name = resourceWord(group.resource) || group.resource
+  const newest = dayWord(formatDay(group.newestTs))
   return (
     <tbody data-changes-group={group.resource} aria-label={name}>
       <tr className="calm-group">
         <th scope="rowgroup" colSpan={6} title={group.resource}>
           <h2>
-            <button type="button" className="chg-open w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span> {name} · automatic{' '}
               <span>{groupCounts(group, partial)}</span>{' '}
-              <span>Newest {formatWhen(group.newestTs)}</span>
+              <span>Newest {newest === 'Today' ? '' : `${newest}, `}{formatTime(group.newestTs)}</span>
             </button>
           </h2>
         </th>

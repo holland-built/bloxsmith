@@ -30,6 +30,11 @@
 
 /* A change opens everything recorded about it, under its own row. */
 .chg-table .chg-row { cursor: pointer }
+/* A closed kind of automatic change: the whole line opens it. */
+.chg-table .chg-group { font: inherit; color: inherit; text-align: start; width: 100%; min-height: 36px; cursor: pointer }
+.chg-table .chg-group > span:first-child { display: inline-block; width: 16px; margin: 0; color: var(--color-muted) }
+.chg-table .chg-group > span:last-child { color: var(--color-muted) }
+.chg-table .chg-group:hover { text-decoration: underline; text-underline-offset: 3px }
 .chg-table .chg-open { font: inherit; color: inherit; text-align: start; min-height: 24px; text-decoration: underline; text-decoration-color: var(--color-muted); text-underline-offset: 3px; cursor: pointer }
 .chg-table .chg-open:is([aria-expanded="true"], :hover) { text-decoration-color: currentColor }
 .chg-table .chg-more td.calm-open { height: auto; padding-block: 12px 16px }
