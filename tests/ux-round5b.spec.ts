@@ -56,7 +56,7 @@ test('5: Today lists only changes since local midnight, from the reads already m
   // The totals are today's too: yesterday's deletion is not counted.
   await expect(page.locator('[data-changes-cell="deletions"]')).toHaveAttribute('data-state', 'none');
   await expect(page.locator('[data-changes-cell="deletions"]')).toContainText('of 2 by people today');
-  await expect(page.locator('[data-changes-people-pick]')).toHaveText('Show the 2 changes by people today');
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(2);
   expect(asked.length).toBe(before);
   await day(page, 'Last 24 hours').click();
   await expect(table(page).locator('th[scope="row"]')).toHaveCount(3);
@@ -77,6 +77,21 @@ test('5: a cut-off read is whole for Today when it goes back past midnight, and 
   await expect(day(page, 'Today (partial)')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-changes-window]')).toHaveText('Newest 2, back to 9:00 AM (partial)');
   await expect(page.locator('[data-changes-cell="deletions"]')).toHaveAttribute('data-state', 'unknown');
+});
+
+test('5: Today merges people from both reads and keeps their own coverage', async ({ page }) => {
+  const newer = change('recent', 1, { user: 'test.operator@example.com', action: 'DELETE' });
+  const older = change('earlier', 3);
+  const previous = change('previous', 13);
+  await history(page, read([newer, older], true), read([older, previous], true));
+  await day(page, 'Today').click();
+  const people = table(page).locator('[data-changes-people-list]');
+  await expect(people.locator('th[scope="row"]')).toHaveText(['test.operator@example.com', 'pat@example.com']);
+  await expect(people.locator('h2 + span')).toHaveText('2 · 1 deleted');
+  await expect(page.locator('[data-changes-cell="deletions"] .ov-num')).toHaveText('1');
+  await expect(day(page, 'Today (partial)')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-changes-cap]')).toBeVisible();
+  await expect(page.locator('[data-changes-people-cap]')).toHaveCount(0);
 });
 
 test('5: Today says nothing changed only when the read covers it', async ({ page }) => {
@@ -125,7 +140,8 @@ test('5: a read sent before midnight that answers after it never says nothing ch
 
 test('5: a people read that repeats a change does not claim an exact count', async ({ page }) => {
   await history(page, read([change('a', 1), change('b', 2)]), read([change('a', 1), change('a', 1), change('b', 2)]));
-  await expect(page.locator('[data-changes-people-pick]')).toContainText('Show the 2+ changes by people');
+  await expect(page.locator('[data-changes-people-list]')).toContainText('Changes by people2+');
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(2);
 });
 
 test('1: open details close when a new read replaces a record that has no ID', async ({ page }) => {
@@ -192,6 +208,8 @@ async function security(page: Page, rest: (r: Route) => unknown) {
 test('3: a filter looks through every event counted, with one more read', async ({ page }) => {
   const asked = await security(page, (r) => json(r, hub(OLDER)));
   expect(asked).toHaveLength(0);
+  const response = list(page).getByRole('group', { name: 'Response' });
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
   const box = list(page).getByLabel('Filter names or devices');
   await expect(box).toHaveAttribute('placeholder', 'Filter the newest 52 events');
   await box.pressSequentially('older');
@@ -199,7 +217,8 @@ test('3: a filter looks through every event counted, with one more read', async 
   await expect(list(page).locator('[data-sec-searched]')).toHaveText('');
   // A response only an older event has can be picked too.
   await box.fill('');
-  await list(page).getByLabel('Response').selectOption({ label: 'Logged only' });
+  await response.getByRole('button', { name: /^Logged\b/ }).click();
+  await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged (1)');
   await expect(names(page)).toHaveText(['older-logged.example.']);
   expect(asked.length).toBeLessThanOrEqual(2);
 });

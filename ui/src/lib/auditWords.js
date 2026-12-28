@@ -226,7 +226,11 @@ const isPortalJob = (row) => String(row?.user ?? '').trim().split(/\s+/).join(' 
  */
 const letters = (v) => String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')
 // A real row names the check in its action (VALIDATEACCOUNT on resource apiservice).
-export const isAccountCheck = (row) => letters(row?.action) === 'validateaccount' || ['validateaccount', 'validateaccountapi'].includes(letters(row?.resource))
+// Two more change nothing: somebody switching into the account (IMPERSONATE on
+// resource sessions, 274 of one account's 275 rows by people) and the
+// Portal reading its appliance list.
+export const isAccountCheck = (row) => ['validateaccount', 'readapplianceinventory'].includes(letters(row?.action))
+  || (letters(row?.action) === 'impersonate' && letters(row?.resource) === 'sessions') || ['validateaccount', 'validateaccountapi'].includes(letters(row?.resource))
 
 /** A read ("GET", "list…"), which changes nothing. */
 export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())
@@ -268,6 +272,34 @@ export function copyId(row) {
   if (own) return own
   const last = String(row?.resource_path ?? '').trim().split('/').filter(Boolean).at(-1) ?? ''
   return isBareId(last) ? last : ''
+}
+
+const auditCollections = new Map([
+  ['auth_zone', 'dns/auth_zone'], ['subnetservice', 'ipam/subnet'], ['addressblockservice', 'ipam/address_block'],
+  ['addressservice', 'ipam/address'], ['fixedaddressservice', 'dhcp/fixed_address'], ['range', 'ipam/range'],
+  ['option_code', 'dhcp/option_code'], ['option_space', 'dhcp/option_space'],
+])
+
+// The same UUID can name different types. Only ask for the kind recorded
+// in the audit log, and never substitute an audit entry's own ID.
+export function auditObjectId(row) {
+  const path = auditCollections.get(row.resource)
+  const id = copyId(row).toLowerCase()
+  return path && isBareId(id) ? `${path}/${id}` : ''
+}
+
+export function nameBatches(keys) {
+  const byType = new Map()
+  for (const key of new Set(keys)) {
+    const [type, id] = key.split(':')
+    if (!byType.has(type)) byType.set(type, [])
+    byType.get(type).push(id)
+  }
+  const batches = []
+  for (const [type, ids] of byType) {
+    for (let i = 0; i < ids.length; i += 50) batches.push({ type, ids: ids.slice(i, i + 50) })
+  }
+  return batches
 }
 
 /**

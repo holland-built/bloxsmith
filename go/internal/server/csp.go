@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -84,6 +85,18 @@ func (d *Deps) registerCSPRoutes(mux router) {
 		q := r.URL.Query()
 		d.json(w, r, 200, d.dash(r).CSPAudit(
 			q.Get("q"), q.Get("kind"), q.Get("since"), q.Get("until")))
+	})
+
+	mux.HandleFunc("GET /api/csp-audit-names", func(w http.ResponseWriter, r *http.Request) {
+		defer d.recover500(w, r, "/api/csp-audit-names")
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err == nil && len(q["ids"]) == 1 && len(q["type"]) == 1 {
+			if result, ok := d.dash(r).CSPAuditNames(q.Get("type"), q.Get("ids")); ok {
+				d.json(w, r, 200, result)
+				return
+			}
+		}
+		d.json(w, r, 400, map[string]any{"error": "Choose a supported item type and 1 to 50 UUIDs."})
 	})
 
 	// The Overview's Changes line: the whole last 24 hours counted, not the

@@ -818,6 +818,12 @@ test('a read covers today only when it is shown to reach midnight', () => {
   assert.equal(reachesMidnight(page([MID + H, MID - H], { truncated: true, partial: true }), day), false)
   assert.equal(reachesMidnight({ status: 'error', rows: [], count: 0, truncated: false }, day), false)
   assert.equal(reachesMidnight(null, day), false)
+  // The server left out older entries that are not changes, and says how far back it read.
+  const oldest = new Date(MID - H).toISOString()
+  assert.equal(reachesMidnight({ ...page([MID + H], { truncated: true }), oldest }, day), true)
+  assert.equal(reachesMidnight({ ...page([], { truncated: true }), oldest }, day), true)
+  assert.equal(reachesMidnight(page([], { truncated: true }), day), false)
+  assert.equal(reachesMidnight({ ...page([MID + H], { truncated: true }), oldest: new Date(MID + H / 2).toISOString() }, day), false)
   // The same change twice: the answer is not what it says, so it proves nothing.
   const twice = page([MID + H, MID + H, MID - H], { truncated: true })
   twice.rows[1].id = twice.rows[0].id
@@ -836,4 +842,23 @@ test('Today has its own words, and says nothing changed only over a whole read',
   assert.equal(emptyTodayWords(true, new Date(2026, 0, 15, 9, 14)), 'Nothing changed today, as of 9:14 AM.')
   assert.match(emptyTodayWords(false), /weren't read/)
   assert.equal(windowLabel({ today: true }).range, 'today')
+})
+
+test('people from both reads, newest first, matching IDs before times and preserving distinct unnamed changes', async () => {
+  const { mergePeople } = await import('./changes.js')
+  const person = { ts: at(4), user: 'tech@example.com', action: 'UPDATE', resource: 'auth_zone', who_kind: 'person' }
+  const older = { ...person, ts: at(10), id: 'older' }
+  const newer = { ...person, ts: at(1), id: 'newer' }
+  const same = { ...person, id: 'same' }
+  const another = { ...person, id: 'another' }
+  const otherAction = { ...person, action: 'DELETE' }
+  const otherUser = { ...person, user: 'admin@example.com' }
+  const otherKind = { ...person, resource: 'range' }
+  const auto = { ...person, who_kind: 'device' }
+  const both = mergePeople([person, same, older], [
+    newer, auto, { ...same, ts: at(2) }, another, { ...person }, { ...person }, otherAction, otherUser, otherKind,
+  ])
+  assert.deepEqual(both, [newer, person, same, another, person, otherAction, otherUser, otherKind, older])
+  assert.deepEqual(mergePeople([], [auto, newer]), [newer])
+  assert.equal(automatedLine([{ user: 'Auto deleted', action: 'DELETE' }, newer], 'today'), '1 of the 2 changes today is automated')
 })

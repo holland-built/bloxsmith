@@ -14,10 +14,12 @@ const RESPONSES = {
   block: { word: 'Blocked', tone: 'ok', said: 'The request was stopped before the website could open.' },
   log: { word: 'Logged', tone: 'warn', said: 'The request was recorded and went through. It was not stopped.' },
   allow: { word: 'Allowed', tone: 'neutral', said: 'The request was allowed through. It was not stopped.' },
+  'log detectonly': { word: 'Detect only', tone: 'neutral', said: 'Infoblox did not say whether this request was stopped.' },
+  default: { word: 'Default action', tone: 'neutral', said: 'Infoblox did not say whether this request was stopped.' },
   redirect: { word: 'Redirected', tone: 'ok', said: 'The request was sent to another page instead of the website. The blocked count includes it.' },
 }
 export function responseOf(action) {
-  const a = text(action).toLowerCase()
+  const a = text(action).toLowerCase().replaceAll('_', ' ')
   if (RESPONSES[a]) return RESPONSES[a]
   if (!a) return { word: 'Not reported', tone: 'neutral', said: 'Infoblox did not say what happened to this request.' }
   return { word: a[0].toUpperCase() + a.slice(1), tone: 'neutral', said: 'Infoblox did not say whether this request was stopped.' }
@@ -225,9 +227,19 @@ export function byResponse(groups, response) {
   return nameGroups((groups ?? []).flatMap((g) => g.rows).filter((r) => r.response.word === response))
 }
 
-/** The responses the listed requests have, for the response filter: "Blocked", "Logged". */
-export function responseWords(groups) {
-  return [...new Set((groups ?? []).flatMap((g) => g.rows.map((r) => r.response.word)))].sort()
+// Keep a pick even if the next read has none. Check the server counts against
+// requests, not names: the server counts redirects as blocked, this switch doesn't.
+export function responseChoices(groups, picked, data) {
+  const counts = new Map()
+  for (const group of groups) for (const { response: { word } } of group.rows) {
+    counts.set(word, (counts.get(word) || 0) + 1)
+  }
+  const choices = new Set(['', 'Blocked', 'Logged', ...[...counts.keys()].sort(), picked])
+  return [...choices].map(word => {
+    const count = word === 'Blocked' ? data?.blocked : word === 'Logged' ? data?.logged : null
+    const known = data?.availability !== 'error' && Number.isFinite(count) && count === (counts.get(word) || 0)
+    return [word, known ? `${word} (${n(count)})` : word || 'All']
+  })
 }
 
 const listedOf = (d) => (Number.isFinite(d?.returned) ? d.returned : Array.isArray(d?.events) ? d.events.length : 0)

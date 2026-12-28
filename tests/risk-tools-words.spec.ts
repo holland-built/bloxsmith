@@ -15,8 +15,11 @@ test.beforeEach(async ({ page }) => {
 // Words after the first may start with a capital only when they are names.
 const NAMES = new Set(['Axur', 'DNS', 'IP', 'Infoblox', 'Portal', 'Bloxsmith', 'AI', 'DHCP', 'NIOS-X']);
 async function titleCaseHeadings(page: Page) {
-  const texts = await page.locator('main h2').allInnerTexts();
-  return texts.filter((t) => t.trim().split(/\s+/).slice(1).some((w) => /^[A-Z]/.test(w) && !NAMES.has(w)));
+  const texts = await page.locator('main h2').evaluateAll((els) => els.map((el) => {
+    const text = (el as HTMLElement).innerText.trim();
+    return el.querySelector('.chg-group') ? text.replace(/^[▸▾]\s*/, '').split(' · ')[0] : text;
+  }));
+  return texts.filter((t) => t.split(/\s+/).slice(1).some((w) => /^[A-Z]/.test(w) && !NAMES.has(w)));
 }
 
 async function visibleText(page: Page) {

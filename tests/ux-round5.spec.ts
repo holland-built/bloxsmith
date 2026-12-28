@@ -27,9 +27,9 @@ const held = (): Record<string, Item> => ({
 // The code covers the name and scope, as the server's does (made.go), and a
 // delete without the code for the item as it is now is refused.
 const codeFor = (id: string, item: Item) => `code|${id}|${item.value}|${item.name}|${item.scope_id}|${item.scope}`;
-async function writable(page: Page, { ok = true, items = held() } = {}) {
+async function writable(page: Page, { ok = true, items = held(), requireRef = false } = {}) {
   const sent: Sent[] = [];
-  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, writable: ok, tenant: HERE }));
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, writable: ok, tenant: HERE, require_ref: requireRef }));
   await page.route('**/api/mcp/write-status*', (r) => json(r, { mcp: true }));
   await page.route('**/api/made/delete', (r) => {
     const body = r.request().postDataJSON() as Sent;
@@ -208,9 +208,9 @@ test.describe('on a touch screen', () => {
   });
 });
 
-async function twoSpaces(page: Page, { spaces = null as null | object } = {}) {
+async function twoSpaces(page: Page, { spaces = null as null | object, items = held(), requireRef = false, ok = true } = {}) {
   await installBaselineWorld(page);
-  const sent = await writable(page);
+  const sent = await writable(page, { items, requireRef, ok });
   await page.route('**/api/search/ipam?*', (r) => json(r, { availability: 'ok', rows: [
     { id: 'ipam/address/a1', address: '10.30.0.25', name: 'intranet', state: 'used', space: 'ipam/ip_space/corp' },
     { id: 'ipam/address/a2', address: '10.30.0.25', name: 'bench-7', state: 'used', space: 'ipam/ip_space/lab' },
@@ -220,32 +220,40 @@ async function twoSpaces(page: Page, { spaces = null as null | object } = {}) {
   return { sent, find: page.locator('.sr-find') };
 }
 
-test('A 1: the IP search result has one Delete entry for each IP space, after Copy, and deletes the one picked', async ({ page }) => {
+test('A 1: the IP search result has one Return entry for each IP space, after Copy, and returns the one picked', async ({ page }) => {
   const { sent, find } = await twoSpaces(page);
   await expect(find.getByRole('link', { name: 'Delete', exact: true })).toHaveCount(0);
   const more = find.getByRole('button', { name: 'Actions for 10.30.0.25' });
   const [copy, dots] = await Promise.all([find.getByRole('button', { name: 'Copy' }).boundingBox(), more.boundingBox()]);
   expect(dots!.x).toBeGreaterThan(copy!.x);
   await more.click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Delete 10.30.0.25 in IP space Corporate…', 'Delete 10.30.0.25 in IP space Lab-East…']);
-  await page.getByRole('menuitem', { name: 'Delete 10.30.0.25 in IP space Lab-East…' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Return 10.30.0.25 in IP space Corporate…', 'Return 10.30.0.25 in IP space Lab-East…']);
+  await page.getByRole('menuitem', { name: 'Return 10.30.0.25 in IP space Lab-East…' }).click();
   const step = page.locator('[data-item-delete]');
-  await expect(step).toContainText('Delete IP address 10.30.0.25 in IP space Lab-East? It was not made by Bloxsmith.');
-  await expect(step.getByRole('button', { name: 'Delete 10.30.0.25 in Lab-East' })).toBeVisible();
+  await expect(step).toContainText('Return IP address 10.30.0.25 in IP space Lab-East? It was not made by Bloxsmith.');
+  await expect(step.getByRole('button', { name: 'Return 10.30.0.25 in Lab-East' })).toBeVisible();
+  await expect(step).not.toContainText(/delet/i);
+  await expect(step.locator('[data-review-facts] dd')).toHaveText(['No name recorded', 'Only this address']);
+  const dns = step.locator('[data-linked-records]');
+  await expect(dns).toContainText('DNS records that point at 10.30.0.25 were not checked. They stay when it is returned.');
+  await page.route('**/api/search/dns?q=10.30.0.25', r => json(r, { availability: 'ok', rows: [{ id: 'dns/record/r1', absolute_name_spec: 'printer.example.', type: 'A' }] }));
+  await dns.getByRole('button', { name: 'Check DNS records' }).click();
+  await expect(dns.locator('li')).toHaveText(['printer.example A']);
+  await expect(dns).toContainText('They stay when it is returned.');
   expect(sent).toEqual([{ kind: 'address', id: 'ipam/address/a2', dry: true }]);
   // Through to the request that deletes: this account, the Lab-East address, and the code for it in that space.
-  await step.getByRole('button', { name: 'Delete 10.30.0.25 in Lab-East' }).click();
-  await expect(page.locator('[data-item-deleted]')).toHaveText('IP address 10.30.0.25 in IP space Lab-East was deleted.');
+  await step.getByRole('button', { name: 'Return 10.30.0.25 in Lab-East' }).click();
+  await expect(page.locator('[data-item-deleted]')).toHaveText('10.30.0.25 in IP space Lab-East was returned.');
   expect(sent.slice(1)).toEqual([{ kind: 'address', id: 'ipam/address/a2', dry: false, account: HERE, confirm: 'code|ipam/address/a2|10.30.0.25||ipam/ip_space/lab|Lab-East' }]);
 });
 
-test('A 1: with the IP space names unread, an address cannot be deleted from the search result', async ({ page }) => {
+test('A 1: with the IP space names unread, an address cannot be returned from the search result', async ({ page }) => {
   const { sent, find } = await twoSpaces(page, { spaces: { spaces: [{ id: 'ipam/ip_space/corp', name: 'Corporate' }] } });
   await find.getByRole('button', { name: 'Actions for 10.30.0.25' }).click();
   const entries = page.getByRole('menuitem');
-  await expect(entries.nth(0)).toHaveText('Delete 10.30.0.25 in IP space Corporate…');
+  await expect(entries.nth(0)).toHaveText('Return 10.30.0.25 in IP space Corporate…');
   await expect(entries.nth(1)).toHaveAttribute('aria-disabled', 'true');
-  await expect(entries.nth(1)).toContainText('Its IP space is not known, so it cannot be deleted here');
+  await expect(entries.nth(1)).toContainText('Its IP space is not known, so it cannot be returned here');
   expect(sent).toEqual([]);
 });
 
@@ -264,9 +272,59 @@ test('A 1: an address no IP space holds keeps the menu, with its one entry greye
   await page.route('**/api/search/ipam?*', (r) => json(r, { availability: 'ok', rows: [] }));
   await page.goto('/#dossier?q=10.99.0.1');
   await page.locator('.sr-find').getByRole('button', { name: 'Actions for 10.99.0.1' }).click();
-  const entry = page.getByRole('menuitem', { name: /^Delete 10\.99\.0\.1…/ });
+  const entry = page.getByRole('menuitem', { name: /^Return 10\.99\.0\.1…/ });
   await expect(entry).toHaveAttribute('aria-disabled', 'true');
   await expect(entry).toContainText('No IP space holds 10.99.0.1 as an IPAM address');
+});
+
+test('Return shows the checked holder, requires the reference and refuses a changed address', async ({ page }) => {
+  const items = held();
+  const item = items['ipam/address/a2'];
+  item.name = 'printer.example';
+  const { sent, find } = await twoSpaces(page, { items, requireRef: true });
+  await find.getByRole('button', { name: 'Actions for 10.30.0.25' }).click();
+  await page.getByRole('menuitem', { name: 'Return 10.30.0.25 in IP space Lab-East…' }).click();
+  const step = page.locator('[data-item-delete]');
+  await expect(step.locator('[data-review-facts] dd')).toHaveText(['printer.example', 'Only this address']);
+  const confirm = step.getByRole('button', { name: 'Return 10.30.0.25 in Lab-East' });
+  await expect(confirm).toBeDisabled();
+  await expect(step).toContainText('Add a change reference to return.');
+  await step.getByLabel('Change reference', { exact: true }).fill('CHG12345');
+  const code = codeFor('ipam/address/a2', item);
+  item.scope = 'Other';
+  await confirm.click();
+  await expect(step.getByRole('alert')).toContainText('The address was not returned.');
+  await step.getByRole('button', { name: 'Check again' }).click();
+  await expect(step.locator('[data-delete-stopped]')).toContainText('its IP space is now Other, not Lab-East. The address was not returned.');
+  await expect(step.getByRole('button')).toHaveText(['Close']);
+  expect(sent.filter(s => !s.dry)).toEqual([{ kind: 'address', id: 'ipam/address/a2', dry: false, account: HERE, confirm: code }]);
+});
+
+test('Return on a look only account still shows who holds the IP but cannot send', async ({ page }) => {
+  const { sent, find } = await twoSpaces(page, { ok: false });
+  await find.getByRole('button', { name: 'Actions for 10.30.0.25' }).click();
+  await page.getByRole('menuitem', { name: 'Return 10.30.0.25 in IP space Corporate…' }).click();
+  const step = page.locator('[data-item-delete]');
+  await expect(step).toContainText('No name recorded');
+  await expect(step).toContainText('This account is look only, so the final Return is off.');
+  await expect(step.getByRole('button', { name: 'Return 10.30.0.25 in Corporate' })).toBeDisabled();
+  expect(sent).toEqual([{ kind: 'address', id: 'ipam/address/a1', dry: true }]);
+});
+
+test('an uncertain return still requires a new check', async ({ page }) => {
+  const { find, sent } = await twoSpaces(page);
+  await find.getByRole('button', { name: 'Actions for 10.30.0.25' }).click();
+  await page.getByRole('menuitem', { name: 'Return 10.30.0.25 in IP space Corporate…' }).click();
+  const step = page.locator('[data-item-delete]');
+  const confirm = step.getByRole('button', { name: 'Return 10.30.0.25 in Corporate' });
+  await expect(confirm).toBeEnabled();
+  await page.route('**/api/made/delete', r => r.abort(), { times: 1 });
+  await confirm.click();
+  await expect(step.getByRole('alert')).toContainText('this may or may not have happened');
+  await expect(confirm).toHaveCount(0);
+  await step.getByRole('button', { name: 'Check again' }).click();
+  await expect(confirm).toBeEnabled();
+  expect(sent.map(s => s.dry)).toEqual([true, true]);
 });
 
 // ---- B 1: the list is the main thing ----
@@ -522,13 +580,11 @@ test('History: the view of changes by people does not show the main read\'s part
     : json(route, { count: automatic.length, rows: automatic, status: 'ok', truncated: true }));
   await page.goto('/#history');
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
-  await page.locator('[data-changes-people-pick]').click();
-  await expect(page.locator('[data-changes-picked]')).toBeVisible();
-  // The people read was whole, so its view is not partial.
-  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toHaveCount(0);
-  await page.locator('[data-changes-picked]').getByRole('button').click();
-  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+  const peopleSection = page.locator('[data-changes-people-list]');
+  await expect(peopleSection).toContainText('Changes by people1');
+  await expect(peopleSection).not.toContainText('1+');
+  await expect(page.locator('[data-changes-group]')).toContainText('30+');
+  await expect(page.locator('[data-changes-cap]')).toBeVisible();
 });
 
 test('History: when changes by people cannot be read while their view is open, it says so and is not called complete', async ({ page }) => {
@@ -540,11 +596,11 @@ test('History: when changes by people cannot be read while their view is open, i
     ? json(route, fail ? { count: 0, rows: [], status: 'error' } : { count: people.length, rows: people, status: 'ok', truncated: false })
     : json(route, { count: automatic.length, rows: automatic, status: 'ok', truncated: false }));
   await page.goto('/#history');
-  await page.locator('[data-changes-people-pick]').click();
-  await expect(page.locator('[data-changes-picked]')).toBeVisible();
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(1);
   fail = true;
   await page.getByRole('button', { name: 'Refresh now' }).click();
-  await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list]')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(0);
   await expect(page.getByText('None left in the list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
 });
@@ -562,15 +618,15 @@ test('History: a failed read of changes by people never says none are left', asy
     return fail ? route.fulfill({ status: 502, json: { error: 'down' } }) : json(route, { count: 1, rows: people, status: 'ok', truncated: false });
   });
   await page.goto('/#history');
-  await page.locator('[data-changes-people-pick]').click();
-  await expect(page.locator('[data-changes-picked]')).toBeVisible();
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(1);
   fail = true;
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect(page.locator('[data-changes-people-old]')).toBeVisible();
   // The one change passes 24 hours, so the list empties while its read is failing.
   await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 5 * 60_000));
   await page.clock.runFor(31_000);
-  await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list]')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(0);
   await expect(page.getByText('None left in the list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
 });
@@ -579,21 +635,40 @@ const at = (min: number) => new Date(FIXED_NOW.getTime() - min * 60_000).toISOSt
 const ev = (qname: string, min: number, severity: string, policy_action: string) =>
   ({ qname, event_time: at(min), severity, policy_action, device: `device-${min}`, network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${min}` });
 
-test('Security: Show all critical or high events turns the response filter off too', async ({ page }) => {
+test('Security: the response stays picked going to critical or high events and back', async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
   await installBaselineWorld(page);
-  const events = [ev('one.baseline.example', 1, 'HIGH', 'BLOCK'), ev('two.baseline.example', 2, 'HIGH', 'LOG'), ev('three.baseline.example', 3, 'LOW', 'LOG')];
-  await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', complete: true, truncated: false, total: 3, counted: 3, returned: 3, events,
-    blocked: 1, logged: 2, counts: { critical: 0, high: 5, medium: 0, low: 1 } }));
+  const events = [ev('one.baseline.example', 1, 'HIGH', 'BLOCK'), ev('two.baseline.example', 2, 'CRITICAL', 'LOG'), ev('three.baseline.example', 3, 'LOW', 'LOG'), ev('four.baseline.example', 4, 'LOW', 'ALLOW')];
+  await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', complete: true, truncated: false, total: 4, counted: 4, returned: 4, events,
+    blocked: 1, logged: 2, counts: { critical: 1, high: 1, medium: 0, low: 2 } }));
   await page.goto('/#security');
   const list = page.locator('[data-sec-list]');
   await expect(list.locator('tr[data-sec-row]').first()).toBeVisible({ timeout: 20_000 });
-  const response = list.locator('select[data-sec-response]');
-  await response.selectOption({ label: 'Logged only' });
+  const response = list.getByRole('group', { name: 'Response' });
+  await expect(response.getByRole('button', { pressed: true })).toHaveText('All');
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked (1)', 'Logged (2)', 'Allowed']);
+  await expect(list.locator('tr[data-sec-row] td:first-child').first()).toHaveText('two.baseline.example');
+  await response.getByRole('button', { name: 'Logged (2)' }).click();
   await expect(list.locator('tr[data-sec-row]')).toHaveCount(2);
-  await list.getByRole('button', { name: 'Show all 5 critical or high events', exact: true }).click();
+  await expect(list.locator('[data-sec-left-out]')).toContainText('Logged filter stays on');
+  await list.getByRole('button', { name: 'Show all 2 critical or high events', exact: true }).click();
   await expect(page).toHaveURL(/#security\?severity=high$/);
-  await expect(response).toHaveValue('');
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
+  await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged');
+  await expect(list.locator('[data-landing-filter]')).toContainText('2 events before filtering');
+  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['two.baseline.example']);
+  await list.getByRole('button', { name: 'Show all', exact: true }).click();
+  await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged (2)');
+  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['two.baseline.example', 'three.baseline.example']);
+  await response.getByRole('button', { name: 'Blocked (1)' }).click();
+  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['one.baseline.example']);
+  await response.getByRole('button', { name: 'Allowed' }).click();
+  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['four.baseline.example']);
+  await list.getByRole('button', { name: 'Show all 2 critical or high events', exact: true }).click();
+  await expect(list).toContainText('No names match allowed only.');
+  await expect(response.getByRole('button', { pressed: true })).toHaveText('Allowed');
+  await response.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['two.baseline.example', 'one.baseline.example']);
 });
 
 // ---- items 4 and 12 of the round 5 review ----

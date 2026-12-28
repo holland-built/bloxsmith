@@ -160,7 +160,7 @@ test('the requests filter matches the response and can keep one response only', 
   assert.deepEqual(names(events.filterGroups(groups, { response: 'Logged' })), ['both.top.', 'logged.top.'])
   assert.deepEqual(names(events.filterGroups(groups, { q: 'bad', response: 'Logged' })), [])
   assert.deepEqual(names(events.filterGroups(groups, {})), ['bad.top.', 'both.top.', 'logged.top.'])
-  assert.deepEqual(events.responseWords(groups), ['Blocked', 'Logged'])
+  assert.deepEqual(events.responseChoices(groups, '', { blocked: 2, logged: 2 }), [['', 'All'], ['Blocked', 'Blocked (2)'], ['Logged', 'Logged (2)']])
   // Blocked or Logged picks requests, not names: a name with both keeps only
   // the requests picked, and its row and details say only those (UX round 4 review).
   const logged = events.byResponse(groups, 'Logged')
@@ -173,9 +173,28 @@ test('the requests filter matches the response and can keep one response only', 
   assert.equal(events.filterPlaceholder({ truncated: false, events: [{}, {}] }), 'Filter names or devices')
 })
 
+test('response buttons keep a missing pick, and show only server counts for the same requests', () => {
+  const groups = nameGroups(eventRows(['log', 'redirect', 'block', 'allow', ''].map(policy_action => ev('one.example', { policy_action }))))
+  const choices = data => events.responseChoices(groups, 'Other', data)
+  assert.deepEqual(choices({ blocked: 2, logged: 1 }), [
+    ['', 'All'], ['Blocked', 'Blocked'], ['Logged', 'Logged (1)'],
+    ['Allowed', 'Allowed'], ['Not reported', 'Not reported'], ['Redirected', 'Redirected'], ['Other', 'Other'],
+  ])
+  const labels = data => events.responseChoices([], '', data).map(([, label]) => label)
+  assert.deepEqual(labels({ blocked: 0, logged: null }), ['All', 'Blocked (0)', 'Logged'])
+  assert.deepEqual(labels({ logged: 0 }), ['All', 'Blocked', 'Logged (0)'])
+  assert.deepEqual(labels(), ['All', 'Blocked', 'Logged'])
+  assert.deepEqual(labels({ availability: 'error', blocked: 0, logged: 0 }), ['All', 'Blocked', 'Logged'])
+})
+
 test('a filter over part of the counted events says what it looked in', () => {
   assert.equal(events.listsPart({ counted: 5000, returned: 50 }), true)
   assert.equal(events.listsPart({ counted: 354, events: Array(354).fill({}) }), false)
   assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, true), 'Searched the newest 50 of 5,000 events so far. Checking the rest…')
   assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, false), 'Searched only the newest 50 of 5,000 events. The rest could not be read.')
+})
+
+test('a detect only or default policy action is said in words', () => {
+  assert.equal(events.responseOf('LOG_DETECTONLY').word, 'Detect only')
+  assert.equal(events.responseOf('Default').word, 'Default action')
 })

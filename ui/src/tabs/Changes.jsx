@@ -3,7 +3,7 @@ import CalmTime from '../components/CalmTime.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
-import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi, useReadVia } from '../lib/api.js'
 import {
   NOT_ENOUGH_HISTORY,
   OOH_END_HOUR,
@@ -14,6 +14,7 @@ import {
   feedParts,
   historyFeed,
   hasId,
+  mergePeople,
   midnightOf,
   reachesMidnight,
   readRows,
@@ -35,7 +36,7 @@ import {
   withinWindow,
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
-import { actionWord, changeWords, copyId, isAutomatic, itemName, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, auditObjectId, changeWords, copyId, isAutomatic, itemName, nameBatches, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
@@ -49,27 +50,13 @@ import { useHashParams } from '../lib/hash.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import { DaySwitch, exact, Fact, Yesterday } from './History.jsx'
 
-// WHAT CHANGED (#changes)
-//
-// One table, grouped by the kind of item that changed. The honesty rule stays:
-// when the feed stopped at its row limit, no tile says None, counts read "6+",
-// and the line above the table names the time really covered instead of "last
-// 24 hours".
-//
-// A thin render layer. Every rule this screen states in words — the window,
-// the grouping, the four notability categories, the cap — is proved by
-// ui/src/lib/changes.test.js under `npm test`; nothing is decided here.
-//
-// The four tiles count changes BY PEOPLE, from their own read (kind=people):
-// on a busy tenant the newest 500 rows are mostly one automated account, so
-// counting the list's rows left every tile Unknown.
-//
 // The tape re-reads its own window every half minute so a row that ages past
 // 24 h leaves the screen without a refetch. The `since` parameter is seeded
 // once instead, so the URL stays stable and useApi's poll never blanks the
 // panel back to a skeleton mid-session.
 const WINDOW_TICK_MS = 30000
 const POLL_MS = 60000
+const PEOPLE_CAP = 1000 // auditCountPage in dashboard/audit_count.go
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
 
@@ -89,7 +76,60 @@ export default function Changes({ who = '' }) {
   return <History key={account} who={who} />
 }
 
+// History is remounted on an account change. This observer, the requests and
+// all their answers belong to that one mount, including across day switches.
+function useAuditNames() {
+  const [names, setNames] = useState({})
+  const [via, setVia] = useState(null)
+  useReadVia('/api/csp-audit-names', via, { clearOnLeave: true })
+  const [observer, setObserver] = useState(null)
+  useEffect(() => {
+    const asked = new Set()
+    const account = new AbortController()
+    const watch = new IntersectionObserver(entries => {
+      if (account.signal.aborted) return
+      const visible = entries.filter(e => e.isIntersecting && e.target.isConnected)
+        .map(e => e.target.dataset.lookup).filter(key => key && !asked.has(key))
+      for (const key of visible) asked.add(key)
+      for (const { type, ids } of nameBatches(visible)) read(type, ids)
+    })
+    setObserver(watch)
+    async function read(type, ids) {
+      const signal = AbortSignal.any([account.signal, AbortSignal.timeout(SLOW_COLD_TIMEOUT_MS)])
+      let data
+      try {
+        const res = await fetch(`/api/csp-audit-names?type=${type}&ids=${ids.join(',')}`, { cache: 'no-store', signal })
+        if (res.ok) data = await res.json()
+      } catch { /* A transport failure is not a missing item. */ }
+      if (account.signal.aborted) return
+      if (data?._via) setVia(data._via)
+      const valid = data?.status === 'ok' && data.items && typeof data.items === 'object' && !Array.isArray(data.items)
+      const answers = {}
+      for (const id of ids) {
+        const full = auditObjectId({ resource: type, resource_id: id })
+        const item = data?.items?.[full]
+        answers[full] = !valid ? { failed: true } : item === undefined ? { missing: true }
+          : item?.id === full && typeof item.name === 'string' ? item : { failed: true }
+        if (answers[full].failed) asked.delete(`${type}:${id}`)
+      }
+      setNames(previous => ({ ...previous, ...answers }))
+    }
+    // Retry failed reads on Refresh now. Keep the names already found.
+    const retry = () => setNames(previous => Object.fromEntries(Object.entries(previous).filter(([, item]) => !item.failed)))
+    window.addEventListener('bx:refreshed', retry)
+    const stop = () => { account.abort(); watch.disconnect() }
+    window.addEventListener('bx:tenant-changed', stop)
+    return () => {
+      stop()
+      window.removeEventListener('bx:tenant-changed', stop)
+      window.removeEventListener('bx:refreshed', retry)
+    }
+  }, [])
+  return { names, observer }
+}
+
 function History({ who }) {
+  const lookup = useAuditNames()
   const picks = useHashParams().day
   const yesterday = picks === 'yesterday'
   // Today is a filter from local midnight over the same reads. It sends nothing.
@@ -114,56 +154,55 @@ function History({ who }) {
   // not as it was at the last half-minute tick: midnight may have passed.
   useEffect(() => { setNowMs(Date.now()) }, [data, people.data, picks])
 
-  // Each refresh replaces the list with that read's rows. Nothing is kept from
-  // an earlier read or joined from the people read, so no change is repeated
-  // or lost between reads.
   const feed = useMemo(() => historyFeed({ page: data }), [data])
   // Only changes older than 24 hours leave the list: one stamped ahead of this clock stays.
   // Today keeps those since midnight instead.
   const midnightMs = midnightOf(nowMs)
   const floor = today ? midnightMs : undefined
   const rows = useMemo(() => withinWindow(feed.rows, nowMs, floor), [feed, nowMs, floor])
-  const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs, floor), [people.data, nowMs, floor])
+  const peopleRows = useMemo(() => mergePeople(withinWindow(readRows(people.data), nowMs, floor), rows), [people.data, nowMs, floor, rows])
   // A read cut off at its row limit still holds all of today when it goes back past midnight.
   const sinceMs = Date.parse(since)
   const wholeToday = today && reachesMidnight(data, { sinceMs, midnightMs, readMs: +askedAtRef.current })
-  const peopleCut = (people.data?.truncated === true || repeats(people.data) || (today && sinceMs > midnightMs)) && !(today && reachesMidnight(people.data, { sinceMs, midnightMs, readMs: +people.askedAtRef.current }))
+  const wholePeopleToday = today && reachesMidnight(people.data, { sinceMs, midnightMs, readMs: +people.askedAtRef.current, cap: PEOPLE_CAP })
+  const peopleCut = !wholePeopleToday && (people.data?.truncated === true || people.data?.partial || repeats(people.data) || (today && sinceMs > midnightMs))
   // Reads made before midnight, which hold nothing of today (automatic refresh can be off).
   const before = (d, at) => today && !!d && d.status !== 'error' && !(+at >= midnightMs)
   const oldList = before(data, askedAtRef.current), oldPeople = before(people.data, people.askedAtRef.current)
   const oldAt = oldList ? askedAtRef.current : people.askedAtRef.current
   // An unchanged answer draws nothing new, so the clock is moved on for it.
   const readAgain = () => Promise.all([refetch(), people.refetch()]).then(() => setNowMs(Date.now()))
-  const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
-  // A read that failed says nothing about what is left, even with an older answer still here.
   const peopleFailed = peopleState === 'unavailable' || !!people.error
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice({ truncated: peopleCut }, peopleRows.length, today)
-  // A count tile that was pressed lists the changes it counted, from the same
-  // read as the count, so the list and the number agree.
-  // "people" lists every row of the people read, on its own: it is never
-  // joined to the main list (UX round 4).
+  const peoplePartial = peopleCut || peopleFailed || oldPeople
+  const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const [pick, setPick] = useState('')
-  const picked = pick === 'people' ? peopleRows : pick ? bandRows(band, pick) : null
-  // When the main read has nothing to list (it failed, or came back empty), the
-  // people read's own rows are listed in its place. The two are never joined.
+  const picked = pick ? bandRows(band, pick) : null
   const standIn = rows.length === 0 && peopleRows.length > 0
-  const listRows = standIn ? peopleRows : rows
-  // Partial unless the read shows it covers the whole window, and it is the newest read.
   const truncated = !loading && (!(today ? wholeToday : feed.complete) || !!error || standIn)
   const cap = capNotice({ truncated: truncated && data?.truncated === true && !data.partial })
-  // The rows on screen. The automated tally counts these, so it matches what is shown.
-  const shown = useMemo(() => picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find)), [listRows, find, actor, picked])
-  const parts = useMemo(() => feedParts(shown), [shown])
-  const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
-  const win = windowLabel({ truncated, rows: listRows, nowMs, read: standIn ? peopleRows.length : today ? rows.length : feed.rows.length, today })
-  // The tally names the time its rows cover, apart from the 24 hours the counts of people's changes cover.
-  const automated = useMemo(() => automatedLine(shown, picked ? '' : win.range), [shown, picked, win.range])
-  const peopleN = `${peopleRows.length}${peopleCut ? '+' : ''}`
+  const win = windowLabel({ truncated, rows: standIn ? peopleRows : rows, nowMs, read: standIn ? peopleRows.length : today ? rows.length : feed.rows.length, today })
+  // Only the main read can tell us the fraction automated in its time range.
+  const filter = list => actor ? list.filter(r => actorOf(r) === actor) : matching(list, find, lookup.names)
+  const main = picked ? [] : filter(rows)
+  const automated = !picked && automatedLine(rows, win.range || '(time range unknown)')
+  const parts = { people: picked || filter(peopleRows), automatic: feedParts(main).automatic }
+  const listed = parts.people.length + parts.automatic.length
+  const searching = !!find.trim() && !picked
+  const clear = () => { setActor(''); setFind(''); setPick('') }
+  const noPeople = !loading && peopleState === 'empty' && !peoplePartial
+    && (today ? wholePeopleToday : historyFeed({ page: people.data, cap: PEOPLE_CAP }).complete)
+  const peopleNote = peopleFailed ? "Changes by people couldn't be read."
+    : people.loading || (loading && !parts.people.length) ? 'Checking changes by people…'
+    : parts.people.length ? null
+    : searching ? 'No matches in the changes by people read so far.'
+    : picked ? 'None left in the list.'
+    : noPeople ? `No changes by people ${today ? 'today' : 'in the last 24 hours'}.` : 'Only part of the history was read.'
   // When the payload arrived, not when this render ran: the half-minute
   // window tick must not make an old read look fresh.
   // A 200 that carries {status: "error"} is a failed read, so it keeps the
@@ -176,7 +215,7 @@ function History({ who }) {
 
   return (
     <div className="w-full px-8 pb-5 flex flex-col gap-4">
-      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}</>}>History</PageTitle>
+      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setPick(''); setFind(v) }} />}</>}>History</PageTitle>
       {/* "Updated just now" beside the search, as on the five main pages (UX round 3, B 1). */}
       {!yesterday && <CalmTime at={!error && data && data.status !== 'error' ? readAtRef.current : null} />}
       <div className="chg-line-top">
@@ -187,7 +226,7 @@ function History({ who }) {
         {!yesterday && !picked && !oldList && state !== 'loading' && state !== 'unavailable' && win.capped
           && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
         {/* A pressed count lists the people read, so the day choice says whether that read was cut off, not the main one. */}
-        <DaySwitch day={yesterday ? 'yesterday' : today ? 'today' : ''} partial={!yesterday && (picked ? peopleCut || peopleFailed : win.capped && state !== 'loading' && (state !== 'unavailable' || standIn))} />
+        <DaySwitch day={yesterday ? 'yesterday' : today ? 'today' : ''} partial={!yesterday && (peoplePartial || (!picked && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)))} />
         {!yesterday && <>
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
@@ -197,8 +236,6 @@ function History({ who }) {
             {cap.capped && !picked && !oldList && <CapNote data-changes-cap="" text={cap.text}>Older changes weren&apos;t read</CapNote>}
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
-          {!pick && peopleState === 'ok' && peopleRows.length > 0 && <button type="button" className="text-link" data-changes-people-pick="" onClick={() => setPick('people')}>
-            Show the {peopleN} {peopleRows.length === 1 && !peopleCut ? 'change' : 'changes'} by people {today ? 'today' : 'in the last 24 hours'}</button>}
           {worth && <span data-changes-worth="">{worth}</span>}
           {peopleOld && <span data-changes-people-old="" className="text-warn">Counts by people couldn't refresh and may be old</span>}
           {(error || state === 'loading' || state === 'unavailable') && <span data-updated="">
@@ -218,25 +255,13 @@ function History({ who }) {
               {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
             </div>
           </section>}
-        {/* A pressed count lists the rows of the read it counted, whatever the
-            main list's own read is doing, so a count never opens an empty list. */}
-        {picked ? (listed === 0
-          ? peopleFailed ? <p className="calm-none">Changes by people couldn&apos;t be read. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
-          : <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
-          : <>
-            <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {today && pick === 'people' ? 'changes by people today' : PICK_WORDS[pick]}{today && pick !== 'people' ? ' today' : ''} · Show everything</button></p>
-            <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole />
-          </>)
-          : state === 'loading' ? <Skeleton h={250} />
-          : state === 'unavailable' ? <>
-            <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
-            {/* People's changes read for the counts still show, from their own read. */}
-            {listed > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial />}
-          </>
-            : oldList && listRows.length === 0 ? null
-            : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : today ? emptyTodayWords(wholeToday && !truncated, readAtRef.current) : emptyFeedWords(data)}</p>
-              : listed === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial={truncated} />}
+        {picked && <p data-changes-picked=""><button type="button" className="text-link" onClick={clear}>Showing {PICK_WORDS[pick]}{today ? ' today' : ''} · Show everything</button></p>}
+        {!picked && state === 'unavailable' && <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />}
+        {!picked && !oldList && state === 'empty' && !standIn && !people.loading && (noPeople || truncated) && <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : today ? emptyTodayWords(wholeToday && !truncated, readAtRef.current) : emptyFeedWords(data)}</p>}
+        {searching && !listed && !loading && !people.loading && <p className="calm-none">Nothing matches the changes and names read so far. <button type="button" className="text-link" onClick={clear}>Show everything</button></p>}
+        <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} lookup={lookup}
+          search={searching ? find.trim() : ''} picked={!!picked} partial={truncated}
+          peoplePartial={peoplePartial || people.loading || peopleRows.some(r => !hasId(r))} peopleNote={peopleNote} />
       </>}
     </div>
   )
@@ -246,10 +271,10 @@ function History({ who }) {
 // name shown for it ("Cloud discovery (automatic)"), never its account id.
 const actorOf = (r) => (isAutomatic(r) ? whoName(r) : r.user)
 
-// What the search looks in: who, what they did, how it ended and the kind of item.
-function matching(rows, find) {
+// Search includes both recorded and current item names.
+function matching(rows, find, names) {
   const needle = find.trim().toLowerCase()
-  return needle ? rows.filter((r) => [r.user, whoName(r), r.resource, resourceWord(r.resource), actionWord(r.action), resultWord(r.result), whoKindWord(r.who_kind)].join('\n').toLowerCase().includes(needle)) : rows
+  return needle ? rows.filter((r) => [itemName(r), names[auditObjectId(r)]?.name, r.user, whoName(r), r.resource, resourceWord(r.resource), actionWord(r.action), resultWord(r.result), whoKindWord(r.who_kind)].join('\n').toLowerCase().includes(needle)) : rows
 }
 
 // What people deleted or failed to change.
@@ -277,8 +302,8 @@ function NotabilityBand({ band, listed, pick, onPick, today }) {
 }
 
 // What the list says it shows once a count is pressed.
-const PICK_WORDS = { deletions: 'deletions by people', failures: 'failed changes by people', outOfHours: 'changes by people out of hours', people: 'changes by people in the last 24 hours' }
-const PICK_ONE = { deletions: 'deletion by people', failures: 'failed change by people', outOfHours: 'change by people out of hours', people: 'change by people in the last 24 hours' }
+const PICK_WORDS = { deletions: 'deletions by people', failures: 'failed changes by people', outOfHours: 'changes by people out of hours' }
+const PICK_ONE = { deletions: 'deletion by people', failures: 'failed change by people', outOfHours: 'change by people out of hours' }
 
 const TILE_LABEL = {
   deletions: 'Deletions by people',
@@ -380,58 +405,76 @@ function groupCounts(group, partial) {
 // How many of people's changes show before "Show all". What was deleted or failed always shows.
 const FIRST_PEOPLE = 20
 
-function Feed({ onWho, parts, whole, partial = false }) {
-  const [open, setOpen] = useState({})
+function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
+  const [more, setMore] = useState(false)
   const { people, automatic: groups } = parts
-  const peopleOpen = whole || open['\0people']
-  const peopleRows = peopleOpen ? people : people.filter((r, i) => i < FIRST_PEOPLE || isDeletion(r) || isFailure(r))
+  const whole = picked || !!search
+  const peopleRows = whole || more ? people : people.filter((r, i) => i < FIRST_PEOPLE || isDeletion(r) || isFailure(r))
+  const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
       <thead><tr>
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
-      {/* People's changes first, newest to oldest, each naming its kind of item
-          (UX round 3); automatic jobs follow, grouped by kind of item. */}
-      {people.length > 0 && (
-        <tbody data-changes-people-list="" aria-labelledby="chg-group-people">
-          <tr className="calm-group">
-            <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2><span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, partial)}</span></th>
-          </tr>
-          {peopleRows.map((row, i) => <FeedRow onWho={onWho} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind />)}
-          {!whole && (open['\0people'] || peopleRows.length < people.length) && (
-            <tr className="chg-more"><td colSpan={6}>
-              <button type="button" className="text-link" aria-expanded={!!open['\0people']} onClick={() => setOpen((o) => ({ ...o, '\0people': !o['\0people'] }))}>
-                {open['\0people'] ? 'Show fewer' : `Show all ${people.length}`}<span className="sr-only"> changes by people</span>
-              </button>
-            </td></tr>
-          )}
-        </tbody>
-      )}
-      {groups.map((group, at) => {
-        const all = whole || open[group.resource]
-        const rows = all ? group.rows : group.rows.filter((r, i) => i < FIRST || isDeletion(r) || isFailure(r))
-        const name = resourceWord(group.resource) || group.resource
-        return (
-          <tbody key={group.resource} data-changes-group={group.resource} aria-labelledby={`chg-group-${at}`}>
-            <tr className="calm-group">
-              <th scope="rowgroup" colSpan={6} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}{people.length > 0 && <span className="ov-muted"> · automatic</span>}</h2><span>{groupCounts(group, partial)}</span></th>
-            </tr>
-            {rows.map((row, i) => <FeedRow onWho={onWho} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} />)}
-            {!whole && (open[group.resource] || rows.length < group.rows.length) && (
-              <tr className="chg-more"><td colSpan={6}>
-                <button type="button" className="text-link" aria-expanded={!!open[group.resource]} onClick={() => setOpen((o) => ({ ...o, [group.resource]: !o[group.resource] }))}>
-                  {open[group.resource] ? 'Show fewer' : `Show all ${group.rows.length}`}<span className="sr-only"> changes to {name}</span>
-                </button>
-              </td></tr>
-            )}
-          </tbody>
-        )
-      })}
+      <tbody data-changes-people-list="" aria-labelledby="chg-group-people">
+        <tr className="calm-group">
+          <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2>{people.length > 0 && <span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, peoplePartial)}</span>}</th>
+        </tr>
+        {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
+        {peopleRows.map((row, i) => renderRow(row, i, true))}
+        {!whole && (more || peopleRows.length < people.length) && (
+          <tr className="chg-more"><td colSpan={6}>
+            <button type="button" className="text-link" aria-expanded={more} onClick={() => setMore(!more)}>
+              {more ? 'Show fewer' : `Show all ${people.length}`}<span className="sr-only"> changes by people</span>
+            </button>
+          </td></tr>
+        )}
+      </tbody>
+      {groups.map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
     </table>
   )
 }
 
-function FeedRow({ onWho, row, kind = false }) {
+function AutomaticGroup({ group, partial, searching, renderRow }) {
+  const [open, setOpen] = useState(searching)
+  const [all, setAll] = useState(false)
+  const rows = all ? group.rows : group.rows.filter((r, i) => i < FIRST || isDeletion(r) || isFailure(r))
+  const name = resourceWord(group.resource) || group.resource
+  const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
+  return (
+    <tbody data-changes-group={group.resource} aria-label={name}>
+      <tr className="calm-group">
+        <th scope="rowgroup" colSpan={6} title={group.resource}>
+          <h2>
+            <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <span aria-hidden="true">{open ? '▾' : '▸'}</span> {name} · automatic{' '}
+              <span>{groupCounts(group, partial)}</span>{' '}
+              <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
+            </button>
+          </h2>
+        </th>
+      </tr>
+      {open && rows.map((row, i) => renderRow(row, i, false))}
+      {open && (all || rows.length < group.rows.length) && (
+        <tr className="chg-more"><td colSpan={6}>
+          <button type="button" className="text-link" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? 'Show fewer' : `Show all ${group.rows.length}`}<span className="sr-only"> changes to {name}</span>
+          </button>
+        </td></tr>
+      )}
+    </tbody>
+  )
+}
+
+function FeedRow({ onWho, row, kind, lookup }) {
+  const id = !itemName(row) && auditObjectId(row)
+  const current = id ? lookup.names[id] || { pending: true } : null
+  const key = current?.pending ? `${row.resource}:${id.split('/').at(-1)}` : undefined
+  const watch = el => {
+    if (!el || !lookup.observer) return
+    lookup.observer.observe(el)
+    return () => lookup.observer.unobserve(el)
+  }
   const del = isDeletion(row)
   const failed = isFailure(row)
   const noResult = hasNoResult(row)
@@ -454,7 +497,7 @@ function FeedRow({ onWho, row, kind = false }) {
       <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>
         <button type="button" className="chg-open" aria-expanded={open} aria-controls={open ? panel : undefined} onClick={() => setOpen(!open)}>{(kind ? changeWords(row) : actionWord(row.action)) || 'Not recorded'}</button>
       </td>
-      <td className="chg-name"><HistoryItem row={row} alone /></td>
+      <td className="chg-name" data-lookup={key} ref={key ? watch : null}><HistoryItem row={row} current={current} alone /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>
       {Number.isFinite(time) ? <td title={`${formatDay(time)}, ${formatClock(time)}`}>
@@ -462,19 +505,19 @@ function FeedRow({ onWho, row, kind = false }) {
         {isOutOfHours(row) && <small data-flag="ooh">Out of hours</small>}
       </td> : <td>Unknown</td>}
     </tr>
-    {open && <tr className="chg-more"><td colSpan={6} className="calm-open" id={panel}><EventFacts row={row} time={time} /></td></tr>}
+    {open && <tr className="chg-more"><td colSpan={6} className="calm-open" id={panel}><EventFacts row={row} current={current} time={time} /></td></tr>}
   </>)
 }
 
 // Everything the Portal recorded about one change. What it left blank is said,
 // so an unnamed item is not mistaken for one this page failed to show.
-function EventFacts({ row, time }) {
+function EventFacts({ row, current, time }) {
   const name = itemName(row)
   const itemId = copyId(row)
   const text = (v) => String(v ?? '').trim()
   const facts = [
     ['Change', changeWords(row) || 'Not recorded'],
-    ['Item', name || (itemId ? 'Name not recorded' : 'Identity not recorded: Infoblox gave no name or ID')],
+    current ? ['Name today', current.name || (current.pending ? 'Finding the name…' : current.missing ? 'No longer in Infoblox' : current.failed ? 'Name could not be read' : 'Name not recorded')] : ['Item', name || (itemId ? 'Name not recorded' : 'Identity not recorded: Infoblox gave no name or ID')],
     itemId && ['Item ID', <>{itemId} <CopyId id={itemId} /></>],
     text(row.resource_desc) && text(row.resource_desc) !== name && ['Description', text(row.resource_desc)],
     text(row.resource_path) && ['Sent to', text(row.resource_path)],

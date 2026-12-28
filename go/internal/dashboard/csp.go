@@ -1210,9 +1210,13 @@ func auditReadFailed(st int) map[string]any {
 // leave it out, the raw Portal audit keeps it. A real row carries it as the
 // action VALIDATEACCOUNT on the resource apiservice; the screen shows
 // "Validateaccount API". Either field is enough.
+//
+// Two more change nothing: somebody switching into the account (IMPERSONATE on
+// resource sessions) and the Portal reading its appliance list.
+// Kept in step with isAccountCheck in ui/src/lib/auditWords.js.
 func isAccountCheck(action, resourceType string) bool {
-	r := letters(resourceType)
-	return letters(action) == "validateaccount" || r == "validateaccount" || r == "validateaccountapi"
+	a, r := letters(action), letters(resourceType)
+	return a == "validateaccount" || a == "readapplianceinventory" || (a == "impersonate" && r == "sessions") || r == "validateaccount" || r == "validateaccountapi"
 }
 
 func letters(s string) string {
@@ -1268,6 +1272,9 @@ func (s *Service) auditPeople(filter string) map[string]any {
 		"truncated": damaged || len(raw) >= auditCountPage, "status": "ok"}
 	if damaged {
 		out["partial"] = true
+	} else if len(raw) > 0 {
+		// How far back the read went, counting the rows left out above.
+		out["oldest"] = getStr(asMap(raw[len(raw)-1])["created_at"])
 	}
 	return out
 }

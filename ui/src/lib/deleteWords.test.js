@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addressEntries, checkedEntry, deleteEntry, madeLine } from './deleteWords.js'
+import { addressEntries, checkedEntry, deleteEntry, madeLine, returnMessage } from './deleteWords.js'
 
 // UX round 5, the owner's pick A 1: Delete is inside a ••• menu, each entry
 // names the item and its IP space or DNS view, and the confirm step names both
@@ -47,14 +47,17 @@ test('an address gets one entry per IP space that holds it, named by the space',
   ]
   const names = [{ id: 'ipam/ip_space/corp', name: 'Corporate' }, { id: 'ipam/ip_space/lab', name: 'Lab-East' }]
   const out = addressEntries('10.30.0.25', rows, names)
-  assert.deepEqual(out.map((e) => e.menu), ['Delete 10.30.0.25 in IP space Corporate…', 'Delete 10.30.0.25 in IP space Lab-East…'])
+  assert.deepEqual(out.map((e) => e.menu), ['Return 10.30.0.25 in IP space Corporate…', 'Return 10.30.0.25 in IP space Lab-East…'])
   assert.deepEqual(out.map((e) => [e.kind, e.id]), [['address', 'ipam/address/a1'], ['address', 'ipam/address/a2']])
-  assert.equal(out[0].ask.lead, 'Delete IP address 10.30.0.25')
+  assert.equal(out[0].ask.lead, 'Return IP address 10.30.0.25')
+  assert.equal(out[0].checking, 'Checking whether you can return 10.30.0.25 in IP space Corporate…')
+  assert.equal(out[0].yes, 'Return 10.30.0.25 in Corporate')
+  assert.equal(out[0].done, '10.30.0.25 in IP space Corporate was returned.')
   assert.equal(out[0].off, undefined)
-  // A space whose name is not known is never shown as its id, and Delete is off.
+  // A space whose name is not known is never shown as its id, and Return is off.
   for (const e of [...addressEntries('10.30.0.25', rows, null), addressEntries('10.30.0.25', rows, [names[0]])[1]]) {
-    assert.equal(e.menu, 'Delete IP address 10.30.0.25…')
-    assert.equal(e.off, 'Its IP space is not known, so it cannot be deleted here')
+    assert.equal(e.menu, 'Return IP address 10.30.0.25…')
+    assert.equal(e.off, 'Its IP space is not known, so it cannot be returned here')
   }
   assert.equal(addressEntries('10.30.0.25', rows, null, true)[0].off, 'Checking which IP space it is in')
   assert.deepEqual(addressEntries('10.30.0.25', null, names), [])
@@ -112,7 +115,22 @@ test('checkedEntry: a release stops when the check finds another holder, address
   assert.match(checkedEntry(entry, { item: { ...item, name: '' } }).stop, /its name is now blank, not printer-2f/)
   assert.match(checkedEntry(entry, { item: { ...item, value: '10.30.0.99' } }).stop, /it is now 10\.30\.0\.99, not 10\.30\.0\.25/)
   assert.match(checkedEntry(entry, { item: { ...item, scope: 'Lab' } }).stop, /its IP space is now Lab, not Corporate/)
+  for (const changed of [null, { ...item, scope: '' }, { ...item, name: 'other' }, { ...item, scope_id: 'ipam/ip_space/other' }]) {
+    const { stop } = checkedEntry(entry, { item: changed })
+    assert.match(stop, /The address was not returned\./)
+    assert.doesNotMatch(stop, /delet/i)
+  }
   // The IP search does not know the holder, so it is told rather than compared.
   const search = deleteEntry({ kind: 'address', q: '10.30.0.25', id: 'ipam/address/a1', scope: 'Corporate', scopeId: 'ipam/ip_space/corp' })
-  assert.equal(checkedEntry(search, { item }).entry.ask.lead, 'Delete IP address 10.30.0.25 (printer-2f)')
+  const checked = checkedEntry(search, { item }).entry
+  assert.equal(checked.ask.lead, 'Return IP address 10.30.0.25')
+  assert.equal(checked.from.name, 'printer-2f')
+})
+
+test('return keeps the warning and the reason a check or confirmation failed', () => {
+  assert.equal(madeLine({ made: true }, 'address'), 'Bloxsmith made it. Returning the address cannot be undone in Infoblox.')
+  assert.equal(returnMessage('It changed. Nothing was deleted. Check again.'), 'It changed. The address was not returned. Check again.')
+  assert.equal(returnMessage('It cannot be deleted here.'), 'It cannot be returned here.')
+  assert.equal(returnMessage('You do not have permission to delete things here. Nothing was deleted.'), 'You do not have permission to return an address here. The address was not returned.')
+  assert.equal(returnMessage('Check Infoblox before trying again.'), 'Check Infoblox before trying again.')
 })

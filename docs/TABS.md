@@ -278,6 +278,8 @@ On Threats, select a row in Threat insights for its description, affected device
 2. Pick a row to read what happened, under it.
 3. Check the related device or domain before you press Block.
 
+All includes requests that went through. Pick Blocked or Logged to see just those requests. The choice stays on when you switch to critical or high events and back.
+
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.
 
 Lookalike Domains finds names pretending to be yours. Set your own domain by clicking the logo at the top left.
@@ -319,8 +321,8 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 ### How do I trace a recent change?
 
 1. Read the line above the list. It says how much of the day is covered and what people deleted.
-2. Find the kind of item, such as DNS zone. Changes stand under it, newest first.
-3. Press Show all to see the rest, or type a name in Find a change.
+2. Read Changes by people, which comes first. Automatic changes are under it, one closed line for each kind of item.
+3. Press a line, such as DNS zone, to open it. Press Show all to see the rest, or type a name in Find a change.
 4. Press a change to see everything recorded about it, with its audit ID to copy.
 
 ### Who changed something yesterday?
@@ -329,7 +331,7 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
 
-Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. After midnight, a list read the day before says when it was read; press Refresh. Identity not recorded means Infoblox recorded no name or ID for the item.
+Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. After midnight, a list read the day before says when it was read; press Refresh. Identity not recorded means Infoblox recorded no name or ID for the item. Somebody switching into the account is not a change, so it is left out. To see those, open Audit log, then Portal audit.
 
 Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 
@@ -542,6 +544,8 @@ See the addresses in use opens the network's whole list. There, press Return bes
 
 Check that nothing still uses the address first.
 
+From an IP search result, open the ••• menu and choose Return in the right IP space. Check who holds the address and press Check DNS records before confirming. Returning the address leaves those records in place.
+
 ## Edit DNS record
 
 What it is for: Change or delete one DNS record.
@@ -598,7 +602,7 @@ Undo all checks the remaining items and shows one summary. Each item is checked 
 
 A network or zone that now holds items the job did not make stays. An address block must be empty before it can be deleted. Remove those contents first, then try again. An existing zone reused by a job is never removed with the job.
 
-To delete another item, search for its name or address. Open the matching result, choose Delete and check the item before confirming. Policies cannot be deleted here. Use the Infoblox Portal for those.
+To delete another item, search for its name or address. Open the matching result and choose Return for an IP address or Delete for other items. Check the item before confirming. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
 For earlier work outside Undo all, open **Older labs and personal examples** or **Older demo servers** under Made in Bloxsmith. Review what will be removed before confirming. Old jobs with no recorded account may not be removable here; the row says why.
 

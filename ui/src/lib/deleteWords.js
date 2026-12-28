@@ -1,4 +1,4 @@
-// The words of a Delete in a ••• menu (UX round 5, the owner's pick A 1). The
+// The words of Delete or Return in a ••• menu (UX round 5, the owner's pick A 1). The
 // menu entry names the item and its IP space or DNS view, and the confirm step
 // (DeleteCheck with `auto`) names both again before anything is sent.
 //
@@ -34,7 +34,20 @@ export function checkedPlace(kind, check) {
   const scope = clean(check?.item?.scope)
   return scope ? ` in ${clean(check.item.where) || (String(kind).startsWith('dns_') ? 'DNS view' : 'IP space')} ${scope}` : ''
 }
-export const noNameText = (kind) => `Infoblox did not say what this ${wordOf(kind)} is called, so it cannot be deleted here.`
+const past = kind => kind === 'address' ? 'returned' : 'deleted'
+export const noNameText = (kind) => `Infoblox did not say what this ${wordOf(kind)} is called, so it cannot be ${past(kind)} here.`
+
+// The shared delete endpoint also handles returns. Keep the server's reason
+// and any warning about an uncertain result.
+export function returnMessage(text) {
+  if (typeof text !== 'string') return text
+  return text.replace('Nothing was deleted', 'The address was not returned')
+    .replace('nothing was deleted', 'the address was not returned')
+    .replace('cannot be deleted', 'cannot be returned')
+    .replace('delete things here', 'return an address here')
+    .replace('The delete was sent', 'The return was sent')
+    .replace(/^delete failed/i, 'Return failed')
+}
 
 export function deleteEntry({ kind, q, id, scope, scopeId, name, recordType, off }) {
   const type = TYPES[kind]
@@ -43,16 +56,19 @@ export function deleteEntry({ kind, q, id, scope, scopeId, name, recordType, off
   const where = WHERE[kind] && clean(scope) ? WHERE[kind] : ''
   const said = where ? clean(scope) : ''
   const word = KIND_WORDS[type]
+  const verb = kind === 'address' ? 'Return' : 'Delete'
+  const place = where ? ` in ${where} ${said}` : ''
   // An IP space is named by its kind, since nothing around it says what it is.
   const thing = where ? value : `${word} ${value}`
   return {
     key: `delete-${id}`, kind: type, id,
-    menu: `Delete ${thing}${where ? ` in ${where} ${said}` : ''}…`,
-    ask: { lead: `Delete ${word} ${value}${clean(name) ? ` (${clean(name)})` : ''}`, where, scope: said },
-    yes: `Delete ${thing}${where ? ` in ${said}` : ''}`,
-    done: `${cap(word)} ${value}${where ? ` in ${where} ${said}` : ''} was deleted.`,
+    menu: `${verb} ${thing}${place}…`,
+    checking: `Checking ${kind === 'address' ? 'whether you can return ' : ''}${thing}${place}…`,
+    ask: { lead: `${verb} ${word} ${value}${kind !== 'address' && clean(name) ? ` (${clean(name)})` : ''}`, where, scope: said },
+    yes: `${verb} ${thing}${where ? ` in ${said}` : ''}`,
+    done: `${kind === 'address' ? value : `${cap(word)} ${value}`}${place} was ${past(kind)}.`,
     from: { kind, value, scope: said, scopeId: clean(scopeId), name: clean(name), named: kind === 'network' || name != null, recordType: clean(recordType) },
-    ...(WHERE[kind] && !where ? { off: off || `Its ${WHERE[kind]} is not known, so it cannot be deleted here` } : {}),
+    ...(WHERE[kind] && !where ? { off: off || `Its ${WHERE[kind]} is not known, so it cannot be ${past(kind)} here` } : {}),
   }
 }
 
@@ -63,8 +79,9 @@ export function checkedEntry(entry, check) {
   const word = KIND_WORDS[entry.kind]
   const where = WHERE[from.kind]
   const now = check?.item
-  if (!clean(now?.value)) return { stop: `${noNameText(entry.kind)} Nothing was deleted.` }
-  if (where && !clean(now.scope)) return { stop: `Infoblox did not say which ${where} this ${word} is in, so it cannot be deleted here. Nothing was deleted.` }
+  const notDone = entry.kind === 'address' ? 'The address was not returned.' : 'Nothing was deleted.'
+  if (!clean(now?.value)) return { stop: `${noNameText(entry.kind)} ${notDone}` }
+  if (where && !clean(now.scope)) return { stop: `Infoblox did not say which ${where} this ${word} is in, so it cannot be ${past(entry.kind)} here. ${notDone}` }
   const same = (a, b) => clean(a).replace(/\.$/, '').toLowerCase() === clean(b).replace(/\.$/, '').toLowerCase()
   const changed = []
   if (!same(now.value, from.value)) changed.push(`it is now ${clean(now.value)}, not ${from.value}`)
@@ -72,14 +89,14 @@ export function checkedEntry(entry, check) {
   if (from.recordType && clean(now.type) !== from.recordType) changed.push(`its type is now ${clean(now.type) || 'blank'}, not ${from.recordType}`)
   if (where && from.scope && clean(now.scope) !== from.scope) changed.push(`its ${where} is now ${clean(now.scope)}, not ${from.scope}`)
   else if (where && from.scopeId && clean(now.scope_id) !== from.scopeId) changed.push(from.scope ? `it is now in another ${where} called ${from.scope}` : `it is now in ${where} ${clean(now.scope)}`)
-  if (changed.length) return { stop: `This ${word} is not as you picked it: ${changed.join(', and ')}. Nothing was deleted. Refresh the page to see it as it is now.` }
+  if (changed.length) return { stop: `This ${word} is not as you picked it: ${changed.join(', and ')}. ${notDone} Refresh the page to see it as it is now.` }
   return { entry: deleteEntry({ kind: from.kind, q: now.value, id: entry.id, scope: now.scope, scopeId: now.scope_id, name: now.name }) }
 }
 
 // One entry for each IP space that holds the address as an IPAM address, in
 // the order the search read them. `names` is the account's IP spaces, or null
 // until it is read; `reading` says it is on its way. An address in a space with
-// no name known is listed with the reason it cannot be deleted.
+// no name known is listed with the reason it cannot be returned.
 export function addressEntries(ip, rows, names, reading = false) {
   const seen = new Set()
   return (Array.isArray(rows) ? rows : [])
@@ -93,7 +110,7 @@ export function addressEntries(ip, rows, names, reading = false) {
 }
 
 // Who made it, said after the question, and that it cannot be undone.
-export function madeLine(p) {
+export function madeLine(p, kind) {
   if (p.gone) return 'It is already gone.'
   const on = p.made_on && Number.isFinite(Date.parse(p.made_on)) ? ` on ${formatWhen(p.made_on)}` : ''
   const who = p.made && p.made_why === 'list' ? `It is in a list Bloxsmith made${on}.`
@@ -101,5 +118,5 @@ export function madeLine(p) {
       : p.changed ? `Bloxsmith made it${on}, but it has changed since.`
         : 'It was not made by Bloxsmith.'
   // Refused: nothing can be deleted yet, so the warning would be early.
-  return p.blocked ? who : `${who} Deleting cannot be undone in Infoblox.`
+  return p.blocked ? who : `${who} ${kind === 'address' ? 'Returning the address' : 'Deleting'} cannot be undone in Infoblox.`
 }
