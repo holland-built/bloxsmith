@@ -2,10 +2,11 @@
    of names, the opened row's details under it. */
 
 .sec-calm { font-size: var(--text-body); line-height: 22px; margin-bottom: 12px }
-.sec-bar { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; color: var(--color-muted) }
+.sec-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; color: var(--color-muted) }
 .sec-bar input { width: 320px; height: 36px; padding: 0 12px; border: 1px solid var(--color-field-border); border-radius: 10px; color: inherit }
+.sec-bar .hist-days { flex-wrap: wrap }
 .sec-bar > span { margin-right: auto }
-.sec-calm :is(a, button:not(.sec-block):not([class*="ax-"])), .sec-other button { color: var(--color-link); cursor: pointer; background: none; border: 0; padding: 0; font: inherit }
+.sec-calm :is(a, button:not(.sec-block, [aria-pressed]):not([class*="ax-"])), .sec-other button { color: var(--color-link); cursor: pointer; background: none; border: 0; padding: 0; font: inherit }
 .sec-calm a { text-decoration: none }
 .sec-calm a:hover, .sec-other button:hover { text-decoration: underline }
 .sec-calm table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--color-card-border); border-radius: 12px; overflow: hidden }
@@ -64,7 +65,7 @@
 .sec-read p + p { margin-top: 4px }
 
 @media (max-width: 900px) {
-  .sec-bar { flex-wrap: wrap; gap: 10px }
+  .sec-bar { gap: 10px }
   .sec-bar input { max-width: 100%; min-width: 0 }
   .sec-calm :is(td, th) { padding-inline: 8px; overflow-wrap: anywhere }
 }

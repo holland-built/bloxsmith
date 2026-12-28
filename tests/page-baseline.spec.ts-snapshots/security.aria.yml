@@ -8,10 +8,10 @@
     - tab "Setup"
   - tabpanel "Requests":
     - textbox "Filter names or devices"
-    - combobox "Response":
-      - option "Blocked and logged" [selected]
-      - option "Blocked only"
-      - option "Logged only"
+    - group "Response":
+      - button "All" [pressed]
+      - button "Blocked"
+      - button "Logged"
     - text: "/Last hour: \\d+ blocked · 3 critical or high/"
     - table "Latest requests":
       - rowgroup:

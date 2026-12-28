@@ -208,6 +208,8 @@ async function security(page: Page, rest: (r: Route) => unknown) {
 test('3: a filter looks through every event counted, with one more read', async ({ page }) => {
   const asked = await security(page, (r) => json(r, hub(OLDER)));
   expect(asked).toHaveLength(0);
+  const response = list(page).getByRole('group', { name: 'Response' });
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
   const box = list(page).getByLabel('Filter names or devices');
   await expect(box).toHaveAttribute('placeholder', 'Filter the newest 52 events');
   await box.pressSequentially('older');
@@ -215,7 +217,8 @@ test('3: a filter looks through every event counted, with one more read', async 
   await expect(list(page).locator('[data-sec-searched]')).toHaveText('');
   // A response only an older event has can be picked too.
   await box.fill('');
-  await list(page).getByLabel('Response').selectOption({ label: 'Logged only' });
+  await response.getByRole('button', { name: /^Logged\b/ }).click();
+  await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged (1)');
   await expect(names(page)).toHaveText(['older-logged.example.']);
   expect(asked.length).toBeLessThanOrEqual(2);
 });

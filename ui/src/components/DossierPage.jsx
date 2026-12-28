@@ -966,7 +966,7 @@ export default function DossierPage() {
 }
 
 // What you can do next with the thing searched for: the same actions an item
-// page offers. An IP's Delete is inside the ••• menu after Copy, one entry for
+// page offers. Return is inside the ••• menu after Copy, one entry for
 // each IP space that holds it (UX round 5, A 1); `onPick` opens its step.
 // `names` is the account's IP spaces, the one read the IP space lines use too.
 function SearchActions({ q, ipam, names, onPick }) {
@@ -976,11 +976,11 @@ function SearchActions({ q, ipam, names, onPick }) {
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
   const entries = remove ? addressEntries(q, ipam?.body?.rows, names?.data?.spaces, names?.loading) : []
-  // Until IPAM answers, or when it holds no address object, the menu says why it has nothing to delete.
+  // Until IPAM answers, or when it holds no address object, the menu says why it has nothing to return.
   const why = !remove || entries.length ? '' : !ipam || ipam.state === 'loading' ? 'Checking which IP spaces hold it'
-    : ipam.state === 'ok' || ipam.state === 'none' ? `No IP space holds ${q} as an IPAM address` : 'IPAM could not be read, so what to delete is not known'
+    : ipam.state === 'ok' || ipam.state === 'none' ? `No IP space holds ${q} as an IPAM address` : 'IPAM could not be read, so this address cannot be returned here'
   const items = entries.length ? entries.map((e) => ({ key: e.key, label: e.menu, disabled: !!e.off, note: e.off, onClick: () => onPick(e) }))
-    : [{ key: 'delete', label: `Delete ${q}…`, disabled: true, note: why }]
+    : [{ key: 'delete', label: `Return ${q}…`, disabled: true, note: why }]
   return (
     <div data-item-actions className="flex items-center gap-4">
       <button
@@ -995,7 +995,7 @@ function SearchActions({ q, ipam, names, onPick }) {
   )
 }
 
-// The step a Delete in the ••• menu opens, under the search box, and what it
+// The step Return in the ••• menu opens, under the search box, and what it
 // left. `onDeleted` reads IPAM again, so the address leaves the page.
 function SearchDelete({ entry, onClose, onDeleted }) {
   const ro = useReadOnly()
@@ -1037,7 +1037,7 @@ function SearchPage({ params }) {
   }
   // Another account is in use: the line goes for good, so switching back does not bring it back.
   useEffect(() => { if (here && params.account !== here) dropPrior() }, [here]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A Delete picked in the ••• menu: its step shows until it is closed, the search changes or another account is in use.
+  // Return picked in the ••• menu: its step shows until it is closed, the search changes or another account is in use.
   const [del, setDel] = useState(null)
 
   // The hash is the source of truth: arriving from the palette, from the AI
@@ -1067,7 +1067,7 @@ function SearchPage({ params }) {
   )
   // Right after the query changes these are still the query before's.
   const mine = Object.fromEntries(Object.entries(results).filter(([, r]) => r.q === undefined || r.q === q))
-  // The account's IP spaces, read once when IPAM holds the address: the Delete
+  // The account's IP spaces, read once when IPAM holds the address: the Return
   // entries and the IP space lines both name the spaces from it.
   const holds = address ? addressEntries(address, mine.ipam?.body?.rows, null).length > 0 : false
   const spaceNames = useApi(holds ? '/api/ipam/spaces' : null)
@@ -1103,7 +1103,7 @@ function SearchPage({ params }) {
     retry: () => subnetApi.refetch(),
   }
   useEffect(() => {
-    // A delete on its way, or how it ended, is read first.
+    // A return on its way, or how it ended, is read first.
     const closeDelete = () => setDel(null)
     const changed = () => {
       whenFree(closeDelete)

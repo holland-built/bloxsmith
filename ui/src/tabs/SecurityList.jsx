@@ -1,6 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import TextInput from '../components/ax/TextInput.jsx'
-import Select from '../components/ax/Select.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -10,9 +9,10 @@ import { ReadOnlyNote } from '../components/kit.jsx'
 import { useChartTheme } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { byResponse, eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseWords, riskRank, rowMatches, searchedPart, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
+import { byResponse, eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseChoices, riskRank, rowMatches, searchedPart, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
+import './History.css'
 import './Security.css'
 
 const WebsiteReview = lazy(() => import('../components/WebsiteReview.jsx'))
@@ -56,11 +56,8 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   const filtered = narrowed || !!response
   useEffect(() => { onFilter(filtered) }, [onFilter, filtered])
   const rows = filterGroups(picks, { q })
-  // A picked response stays in the choice even when a refresh has none of it,
-  // so the filter that is on can always be seen and turned off.
-  // While only part is listed, a response the counts hold is offered too.
-  const counted = part ? [hub.data?.blocked > 0 && 'Blocked', hub.data?.logged > 0 && 'Logged'].filter(Boolean) : []
-  const answers = [...new Set([...responseWords(groups), ...counted, ...(response ? [response] : [])])].sort()
+  // Only the full, unsearched list has the same scope as the response totals.
+  const answers = responseChoices(groups, response, landing || narrowed || part || dead ? null : hub.data)
   const visible = all ? rows : rows.slice(0, FIRST)
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
@@ -95,6 +92,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     : hub.loading && !d ? 'Checking security events…'
     : dead ? 'Security events could not be read'
     : summaryLine(d)
+  const keepsResponse = response ? ` (${response} filter stays on)` : ''
   const leftOut = !landing && !dead && seriousLeftOut(d, visible.flatMap((g) => g.rows))
   const shown = !dead && shownNote(d, 'events', covered)
   const scope = !dead && sampleScopeNote(d, 'events')
@@ -117,15 +115,14 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
       <div className="sec-bar">
         {/* The box names its scope: on a busy hour it looks only at the newest events listed (UX round 4). */}
         <TextInput {...MACHINE_TEXT} placeholder={filterPlaceholder(d)} aria-label="Filter names or devices" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        {(answers.length > 1 || !!response) && (
-          <Select aria-label="Response" value={response} onChange={(e) => setResponse(e.target.value)} data-sec-response="">
-            <option value="">Blocked and logged</option>
-            {answers.map((w) => <option key={w} value={w}>{w} only</option>)}
-          </Select>
-        )}
+        <div className="hist-days" role="group" aria-label="Response" data-sec-response="">
+          {answers.map(([word, label]) => (
+            <button key={word} type="button" aria-pressed={response === word} onClick={() => setResponse(word)}>{label}</button>
+          ))}
+        </div>
         <span role={landing ? 'status' : undefined} data-sec-summary="" data-landing-filter={landing ? '' : undefined}>
-          {line}
-          {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button></>}
+          {line}{landing && response && groups.length > 0 && serious !== null ? ' before filtering' : ''}
+          {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button>{keepsResponse}</>}
         </span>
       </div>
       {dead ? (
@@ -170,7 +167,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
             {leftOut && (
               <span data-sec-left-out="">
                 {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-                <button type="button" onClick={() => { setFilter(''); setResponse(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{' '}
+                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{keepsResponse}{' '}
               </span>
             )}
             {scope && <span>{scope}</span>}
