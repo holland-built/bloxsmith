@@ -11,9 +11,9 @@ import (
 
 func TestPanelSources_PlainPageNames(t *testing.T) {
 	want := map[string]string{
-		"assets-list":       "Devices",
-		"audit-log":         "Activity",
-		"value-security":    "Monthly report",
+		"assets-list":    "Devices",
+		"audit-log":      "Activity",
+		"value-security": "Monthly report",
 	}
 	for _, p := range PanelSources() {
 		if name, ok := want[p.ID]; ok && p.Page != name {
