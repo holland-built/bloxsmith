@@ -93,6 +93,51 @@
     "why": "it reads the newest value per group in each pool; purchased amounts are unavailable"
   },
   {
+    "id": "daily-open-issues",
+    "page": "Overview",
+    "name": "Open Issues",
+    "kind": "rest",
+    "source": "the network, host and zone lists",
+    "builder": "no",
+    "why": "the issues are worked out in the app"
+  },
+  {
+    "id": "daily-security-today",
+    "page": "Overview",
+    "name": "Security, Last Hour",
+    "kind": "rest",
+    "source": "a sample of the last hour's DNS security events",
+    "builder": "no",
+    "why": "it reads a sample of the last hour's events, not a full count"
+  },
+  {
+    "id": "daily-top-capacity-risks",
+    "page": "Overview",
+    "name": "Networks With the Least Room",
+    "kind": "rest",
+    "source": "the network list",
+    "builder": "no",
+    "why": "how full each network is, and its colour band, is worked out in the app"
+  },
+  {
+    "id": "daily-hosts-attention",
+    "page": "Overview",
+    "name": "Hosts Needing Attention",
+    "kind": "rest",
+    "source": "the host list",
+    "builder": "no",
+    "why": "it is a list, not a chart"
+  },
+  {
+    "id": "daily-dns-zone-issues",
+    "page": "Overview",
+    "name": "DNS Zone Issues",
+    "kind": "rest",
+    "source": "the DNS zone list",
+    "builder": "no",
+    "why": "the zone problems are worked out in the app"
+  },
+  {
     "id": "network-utilization-distribution",
     "page": "Networks",
     "name": "Utilization Distribution",
