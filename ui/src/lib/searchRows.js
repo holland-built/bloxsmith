@@ -145,7 +145,7 @@ export function searchSections(hits, limits = {}) {
   let start = 0
   return [...groups.values()].map(group => {
     const total = group.rows.length
-    const limit = limits[group.label] ?? 12
+    const limit = group.label === 'Pages' ? total : limits[group.label] ?? 12
     const rows = group.rows.slice(0, limit)
     if (total > limit) rows.push({
       id: 'more-' + encodeURIComponent(group.label), more: group.label,

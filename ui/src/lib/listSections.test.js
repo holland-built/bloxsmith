@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { changeOrder } from './changes.js'
 import { auditSection, deviceSection, deviceTotal, inventoryScope, inventoryTypes, sections, serverSection } from './listSections.js'
 
-test('10,000 servers appear once, problems first, old outages last', () => {
+test('10,000 servers appear once, problems first, including long outages', () => {
   const rows = Array.from({length:10000}, (_, id) => ({id, raw:{status:'active', reasons:[]}}))
   rows[9999].raw.reasons.push('Memory 85%')
   rows[0].raw = {status:'offline', offline_since: '2020-01-01T00:00:00Z'}
   const groups = sections(rows, serverSection)
-  assert.deepEqual(groups.map(g => g.rows.length), [1,9998,1])
-  assert.equal(groups[0].rows[0].id,9999)
+  assert.deepEqual(groups.map(g => g.rows.length), [1,1,9998])
+  assert.deepEqual(groups.slice(0,2).map(g => [g.order, g.rows[0].id]), [[0,0],[0,9999]])
   assert.equal(new Set(groups.flatMap(g => g.rows)).size,10000)
 })
 

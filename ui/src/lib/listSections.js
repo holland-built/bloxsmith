@@ -1,4 +1,3 @@
-import { pastSeconds } from './dates.js'
 import { serverType } from './serverRows.js'
 import { serverState } from './serverState.js'
 import { saysOffline } from './statusBucket.js'
@@ -16,11 +15,7 @@ export function sections(rows, classify) {
 }
 
 export function serverSection({ raw, type }, by) {
-  if (saysOffline(raw.status)) {
-    const since = pastSeconds(raw.offline_since)
-    if (since && Date.now()/1000 - since > 30*86400) return [3, 'Offline more than 30 days']
-    return [0, 'Offline']
-  }
+  if (saysOffline(raw.status)) return [0, 'Offline']
   const state = serverState(raw)
   if (state.cls !== 'text-muted') return [0, 'Needs a look']
   if (by === 'version') return [2, raw.version && raw.version !== '-' ? raw.version : 'Version unknown']
