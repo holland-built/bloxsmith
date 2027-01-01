@@ -138,3 +138,11 @@ test('former pages and their shortcuts find Overview once', () => {
     assert.deepEqual(opens(q), ['#overview'], q)
   }
 })
+
+test('search sections keep the top hit and keyboard order within kinds', async () => {
+  const { searchSections } = await import('./searchRows.js')
+  const rows = [{id:'item-1',note:'Server · a'},{id:'infra'},{id:'item-2',note:'Server · b'}]
+  const groups = searchSections(rows)
+  assert.deepEqual(groups.map(g=>[g.label,g.start,g.rows.length]), [['Servers',0,2],['Pages',2,1]])
+  assert.deepEqual(groups.flatMap(g=>g.rows),[rows[0],rows[2],rows[1]])
+})

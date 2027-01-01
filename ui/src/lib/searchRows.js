@@ -126,3 +126,24 @@ function matchingActions(actions, query) {
   }
   return [...exact, ...partial].slice(0, 12)
 }
+
+// Keep the first match identical to Enter in the header. Arrow keys use
+// the displayed order, including after a late DNS response.
+export function searchSections(hits) {
+  const groups = new Map()
+  for (const hit of hits) {
+    const kind = hit.note?.split(' · ')[0]
+    const label = hit.id === 'search-everything' ? 'More searches'
+      : hit.id.startsWith('iq-') ? 'IQ actions'
+      : hit.id.startsWith('record-') ? 'DNS records'
+      : hit.id.startsWith('item-') ? (kind === 'Address' ? 'Addresses' : kind + 's') : 'Pages'
+    if (!groups.has(label)) groups.set(label, { label, rows: [] })
+    groups.get(label).rows.push(hit)
+  }
+  let start = 0
+  return [...groups.values()].map(group => {
+    const result = { ...group, start }
+    start += group.rows.length
+    return result
+  })
+}

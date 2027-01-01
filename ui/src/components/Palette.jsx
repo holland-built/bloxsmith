@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { actionRows } from '../lib/iq.js'
-import { recordQuery, searchHits } from '../lib/searchRows.js'
+import { recordQuery, searchHits, searchSections } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -28,7 +28,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   // moves focus to the page itself).
   const pickedRef = useRef(false)
 
-  const { data } = useApi('/api/data')
+  const { data, error: snapshotError } = useApi('/api/data')
   const showIQ = !opens || opens('incidents')
   const [asked, setAsked] = useState(false)
   const needsIQ = showIQ && !!q.trim()
@@ -51,7 +51,11 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const records = current && Array.isArray(found.data?.rows) ? found.data.rows : NO_RECORDS
   // When that read went to the Infoblox API instead, the palette says so and why.
   const fellBack = current && Number(found.data?._via?.api) > 0 ? found.data._via : null
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
+  const { hits: matches, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
+
+  const groups = useMemo(() => searchSections(matches), [matches])
+  const hits = useMemo(() => groups.flatMap(g => g.rows), [groups])
+  const partial = snapshotError || (current && (found.error || found.data?.status === 'error'))
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -107,10 +111,15 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
           aria-activedescendant={hits[idx] ? `palette-opt-${hits[idx].id}` : undefined}
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
+        {partial && <p role="status" className="px-4 text-warn">Some search results couldn’t be read.</p>}
         {iqNote && <p role="status" className="px-4 py-1 text-note text-muted">{iqNote}</p>}
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
-          {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
-          {hits.map((t, i) => (
+          {hits.length === 0 && !partial && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
+          {groups.map(group => <div role="group" key={group.label} aria-label={group.label}>
+            <div className="px-4 py-1 text-note text-muted">{group.label} · {group.rows.length} shown</div>
+            {group.rows.map((t, offset) => {
+              const i = group.start + offset
+              return (
             <button
               key={t.id}
               id={`palette-opt-${t.id}`}
@@ -127,7 +136,8 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
                 <span className="max-w-[50%] shrink-0 text-right [overflow-wrap:anywhere] text-note text-dim" data-palette-note="">{t.note}</span>
               )}
             </button>
-          ))}
+          )})}
+          </div>)}
         </div>
         {fellBack && <ViaLine via={fellBack} className="px-4 pb-2 mt-0" />}
     </Dialog>
