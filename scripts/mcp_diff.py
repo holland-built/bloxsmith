@@ -216,7 +216,7 @@ def diff_cubes(snap_path, live_path):
     snap, live = _cube_map(snap_path), _cube_map(live_path)
     added = sorted(set(live) - set(snap))
     removed = sorted(set(snap) - set(live))
-    newly_deprecated, undeprecated, meta_changed, desc_changed = [], [], [], []
+    newly_deprecated, undeprecated, meta_changed, desc_changed, ai_changed = [], [], [], [], []
     for n in sorted(set(snap) & set(live)):
         s, l = snap[n], live[n]
         was, now = bool(s["meta"]["deprecated"]), bool(l["meta"]["deprecated"])
@@ -234,15 +234,17 @@ def diff_cubes(snap_path, live_path):
         bits = [f"{f} {s['meta'][f]!r} -> {l['meta'][f]!r}"
                 for f in CUBE_META_FIELDS
                 if f not in said and s["meta"][f] != l["meta"][f]]
-        bits += _other_fields(s["raw_meta"], l["raw_meta"], CUBE_META_FIELDS, "meta.")
+        bits += _other_fields(s["raw_meta"], l["raw_meta"], (*CUBE_META_FIELDS, "ai_context"), "meta.")
         bits += _other_fields(s["raw"], l["raw"], ("name", "description", "meta"))
         if bits:
             meta_changed.append(f"{n}: {'; '.join(bits)}")
         if s["description"] != l["description"]:
             desc_changed.append(n)
+        if _norm(s["raw_meta"].get("ai_context")) != _norm(l["raw_meta"].get("ai_context")):
+            ai_changed.append(n)
     return {"added": added, "removed": removed,
             "newly_deprecated": newly_deprecated, "undeprecated": undeprecated,
-            "meta_changed": meta_changed, "desc_changed": desc_changed}
+            "meta_changed": meta_changed, "desc_changed": desc_changed, "ai_changed": ai_changed}
 
 
 # --- sunset deadlines ---------------------------------------------------------
@@ -343,17 +345,19 @@ def deadlines(live_cube_map, root=".", today=None):
     return {"rows": rows, "alert": alert}
 
 
-def render_deadlines(d):
+def render_deadlines(d, *, include_days=True):
     if not d["rows"]:
         return []
     label = {"passed": "🔴 SUNSET PASSED", "urgent": "🔴 URGENT", "soon": "🟠 SOON",
              "watch": "🟡 watch", "unknown": "🔴 NO READABLE DATE"}
+    days_heading = " days left |" if include_days else ""
+    days_rule = " ---: |" if include_days else ""
     out = ["## Deprecated cubes this repo actually queries", "",
-           "| cube | days left | sunset | successor | available yet? |",
-           "| --- | ---: | --- | --- | --- |"]
+           f"| cube |{days_heading} sunset | successor | available yet? |",
+           f"| --- |{days_rule} --- | --- | --- |"]
     for r in d["rows"]:
-        days = "?" if r["days"] is None else str(r["days"])
-        out.append(f"| `{r['name']}` {label[r['band']]} | {days} | {r['sunset']} | "
+        days = (" ?" if r["days"] is None else f" {r['days']}") + " |" if include_days else ""
+        out.append(f"| `{r['name']}` {label[r['band']]} |{days} {r['sunset']} | "
                    f"`{r['successor']}` | {'yes' if r['successor_available'] else '**NOT PUBLISHED**'} |")
     out.append("")
     for r in d["rows"]:
@@ -372,7 +376,7 @@ def _fmt(items):
     return ", ".join(items) if items else "_none_"
 
 
-def render(t, s, c, d=None):
+def render(t, s, c, d=None, *, include_ai=True, include_days=True):
     # The opening line has to tell the truth in BOTH directions. It used to say
     # "no longer matches" unconditionally, which meant a clean run printed a
     # drift headline into the log and then quietly set changed=false — the report
@@ -391,7 +395,7 @@ def render(t, s, c, d=None):
 
     # Deadlines first when they are the reason the job is speaking.
     if d and d["alert"]:
-        out += render_deadlines(d)
+        out += render_deadlines(d, include_days=include_days)
 
     # Deprecation first and on its own. It is the only class of change here with
     # a DEADLINE attached, and it is the one the name-only check used to miss
@@ -435,9 +439,12 @@ def render(t, s, c, d=None):
     # When drift is the headline, deadlines go at the end as context rather than
     # competing with it.
     if d and d["rows"] and not d["alert"]:
-        out += render_deadlines(d)
+        out += render_deadlines(d, include_days=include_days)
     elif d and d["rows"] and any_change(t, s, c):
-        out += render_deadlines(d)
+        out += render_deadlines(d, include_days=include_days)
+    if include_ai and c.get("ai_changed"):
+        out += [f"**AI context changed ({len(c['ai_changed'])}, informational):** "
+                f"{_fmt(c['ai_changed'])}", ""]
     out.append("Check nothing broke before committing the refreshed baseline(s).")
     return "\n".join(out)
 
@@ -575,9 +582,9 @@ def _selftest():
     # not repeated. A retitle or a version bump on the same night is a separate
     # fact and stays.
     check("cube retitle is drift", c2["meta_changed"],
-          ["MetaNote: meta.ai_context 'a' -> 'b'",
-           "RetiredAndRetitled: version '1.0.0' -> '1.1.0'; title 'Old' -> 'New'",
+          ["RetiredAndRetitled: version '1.0.0' -> '1.1.0'; title 'Old' -> 'New'",
            "Retitled: title 'Old Title' -> 'New Title'"])
+    check("cube AI context is noted", c2["ai_changed"], ["MetaNote"])
 
     snap_t2 = w(d, "st2.json", [
         {"name": "annotated", "description": "d", "params": [], "required": []}])
@@ -621,6 +628,8 @@ def _selftest():
         check(f"any_change reports {which}.{field}", any_change(one_t, one_s, one_c), True)
     check("no drift when every field is empty",
           any_change(dict(_empty_t), dict(_empty_s), dict(_empty_c)), False)
+    check("AI context alone is informational",
+          any_change(_empty_t, _empty_s, {**_empty_c, "ai_changed": ["MetaNote"]}), False)
 
     # --- deadlines ------------------------------------------------------------
     # Every boundary, both sides. A band rule with no test rots the first time
