@@ -36,6 +36,11 @@
             - columnheader "Detail":
               - button "Detail"
         - rowgroup:
+          - row "Needs a look 2":
+            - rowheader "Needs a look":
+              - button "Needs a look" [expanded]
+            - cell "2"
+            - cell
           - 'row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Couldn''t delete a DNS record Error: request refused · Item: DNS record baseline-1/':
             - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
             - cell "baseline-operator":
@@ -48,21 +53,8 @@
               - button "baseline-operator"
             - cell "Change blocked (look only)"
             - cell "Tried to create a DNS record; changes are turned off"
-          - 'row /1\/1\/\d+, 8:\d+:\d+ AM baseline-operator Network created Network: \d+\.\d+\.0\.0\/\d+/':
-            - cell /1\/1\/\d+, 8:\d+:\d+ AM/
-            - cell "baseline-operator":
-              - button "baseline-operator"
-            - cell "Network created"
-            - 'cell /Network: \d+\.\d+\.0\.0\/\d+/'
-          - row /1\/1\/\d+, 7:\d+:\d+ AM baseline-operator Change allowed Create a network/:
-            - cell /1\/1\/\d+, 7:\d+:\d+ AM/
-            - cell "baseline-operator":
-              - button "baseline-operator"
-            - cell "Change allowed"
-            - cell "Create a network"
-          - row /1\/1\/\d+, 6:\d+:\d+ AM baseline-operator App updated Was version 0\.0\.0-baseline/:
-            - cell /1\/1\/\d+, 6:\d+:\d+ AM/
-            - cell "baseline-operator":
-              - button "baseline-operator"
-            - cell "App updated"
-            - cell "Was version 0.0.0-baseline"
+          - row /Jan 1, \d+ 3/:
+            - rowheader /Jan 1, \d+/:
+              - button /Jan 1, \d+/
+            - cell "3"
+            - cell
