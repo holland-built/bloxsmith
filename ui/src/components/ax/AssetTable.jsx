@@ -1,4 +1,4 @@
-import { useGroupLayout } from '../GroupedList.jsx'
+import { useGroupLayout } from '../../lib/useGroupLayout.js'
 import { useSyncExternalStore } from 'react'
 import { DataTable } from '../DataTable.jsx'
 import AssetCheckbox from './AssetCheckbox.jsx'

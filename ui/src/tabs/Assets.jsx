@@ -117,7 +117,7 @@ export default function Assets() {
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
   const [selected, setSelected] = useState(null)
   const filters = useApi('/api/csp/asset-filters', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const byType = !type && !gap && !q && !filters.loading && !filters.error &&
+  const byType = !hp.managed && !type && !gap && !q && !filters.loading && !filters.error &&
     inventoryTypes(filters.data?.types, deviceTotal(filters.data))
   const managed = ['true', 'false', 'all'].includes(hp.managed) ? hp.managed : gap ? 'all' : 'true'
 
@@ -462,7 +462,7 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
   const on = devicePage(rows, (waiting && !sameRead) || nextFailed ? held.page : page, { total, more: hasMore })
   // If the type totals do not reconcile, never invent account-wide counts.
   // Group only this read and keep the management table's selection controls.
-  const localGroups = !byType && !searched && !type && !gap && rows.length > DEVICE_ROWS && !hasMore && total === rows.length && page === 0
+  const localGroups = managed === 'true' && !byType && !searched && !type && !gap && rows.length > DEVICE_ROWS && !hasMore && total === rows.length && page === 0
   const visible = localGroups ? rows : on.rows
   // An IP or MAC was searched (assetsearch.go). That search only sees devices
   // synced in the last 7 days, so the page says so, and Provider becomes
@@ -564,7 +564,7 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
 
   const table = batch => <AssetTable
     classify={localGroups || byType ? deviceSection : undefined}
-    expanded={visible.length <= 3 || visible.every(r => deviceSection(r)[0] !== 0)}
+    expanded={managed === 'all' || visible.length <= 3 || visible.every(r => deviceSection(r)[0] !== 0)}
     groupLinks={columns => byType && !selected && !page && !ticked.length && !unavailable && !partial ?
       <tbody aria-label="All devices by type">
         <tr className="list-band"><th colSpan={columns}>All devices by type · account totals</th></tr>

@@ -1,4 +1,4 @@
-import { GroupHeading } from '../components/GroupedList.jsx'
+import { GroupHeading, GroupRows } from '../components/GroupedList.jsx'
 import { historySince } from '../lib/pageAhead.js'
 import HistoryItem, { CopyId } from '../components/HistoryItem.jsx'
 import CalmTime from '../components/CalmTime.jsx'
@@ -447,14 +447,19 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
       <tbody data-changes-people-list="" aria-label="Changes by people">
-        <tr className="sr-only"><th colSpan={6}><h2>Changes by people</h2></th></tr>
-        <GroupHeading label={failures ? 'Needs a look' : 'Changes by people'} columns={6}
-          count={people.length ? people.length.toLocaleString() + (peoplePartial ? '+' : '') : '—'}
-          urgent={!!failures} shown={open} toggle={() => setOpen(!open)}
-          note={failures ? 'Changes by people · ' + failures + ' failed' : null} />
-        {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
-        {open && (grouped ? peopleRows.map(group => <PersonGroup key={group.key} group={group} renderRow={renderRow} />)
-          : peopleRows.map((row, i) => renderRow(row, i, true)))}
+        <tr className="sr-only"><td colSpan={6}><h2>Changes by people</h2></td></tr>
+        {failures > 0 && !grouped && !peopleNote ? <GroupRows rows={peopleRows} columns={6}
+          expanded={!!(picked || search)} classify={r => isFailure(r) ? [0, 'Failed'] : [1, 'Changes by people']}>
+          {(row, i) => renderRow(row, i, true)}
+        </GroupRows> : <>
+          <GroupHeading label={failures ? 'Needs a look' : 'Changes by people'} columns={6}
+            count={people.length ? people.length.toLocaleString() + (peoplePartial ? '+' : '') : '—'}
+            urgent={!!failures} shown={open} toggle={() => setOpen(!open)}
+            note={failures ? 'Changes by people · ' + failures + ' failed' : null} />
+          {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
+          {open && (grouped ? peopleRows.map(group => <PersonGroup key={group.key} group={group} renderRow={renderRow} />)
+            : peopleRows.map((row, i) => renderRow(row, i, true)))}
+        </>}
         {open && pager(grouped ? 'groups' : 'changes by people')}
       </tbody>
       {[...groups].sort((a,b) => b.failures - a.failures).map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
@@ -484,8 +489,8 @@ function AutomaticGroup({ group, partial, searching, renderRow }) {
             </button>
           </h2>
         </th>
-        <th className="band-count">{groupCounts(group, partial)}</th>
-        <th colSpan={3}>
+        <th role="cell" className="band-count">{groupCounts(group, partial)}</th>
+        <th role="cell" colSpan={3}>
               <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
         </th>
       </tr>
