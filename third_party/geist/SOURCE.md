@@ -1,3 +1,7 @@
+---
+sync: none
+reason: bundled font files with recorded versions, without a commit on a branch
+---
 # Geist and Geist Mono
 
 The original variable WOFF2 files and licence come from Wayfinder's bundled
