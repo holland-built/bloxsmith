@@ -85,3 +85,40 @@ for (const width of [390, 1440]) for (const theme of ['light','dark']) {
     })
   })
 }
+
+test('server groups keep all 30 outages, sort controls and links', async ({page}) => {
+  await installFixtures(page, 'infra')
+  const rows = Array.from({length:30}, (_,i) => ({
+    id:'infra/host/check-'+i, name:'check-'+String(i).padStart(2,'0'), status:'offline',
+    location:'', version:'1', reasons:[], ip:'',
+  }))
+  await page.route('**/api/csp/host-triage*', r=>r.fulfill({json:{...HOST_TRIAGE, rows, total:30}}))
+  await page.goto('/#infra')
+  const list = page.locator('[data-server-list]')
+  await expect(list.locator('.section-toggle')).toContainText('30')
+  await list.getByRole('button',{name:'Show 5 more'}).press('Enter')
+  await expect(list.locator('[data-server-row]')).toHaveCount(30)
+  await expect(list.getByRole('link',{name:'check-29'})).toHaveAttribute('href',/#dossier.*check-29/)
+  await list.getByRole('button',{name:'Server',exact:true}).click()
+  await expect(list.locator('th').first()).toHaveAttribute('aria-sort','ascending')
+  await page.reload()
+  await expect(list.locator('[data-server-row]')).toHaveCount(30)
+  await expect(list.locator('th').first()).toHaveAttribute('aria-sort','ascending')
+})
+
+test('all 60 nightly entries remain reachable with the failure first', async ({page}) => {
+  await installBaselineWorld(page)
+  const entries = Array.from({length:61}, (_,seq)=>({
+    actor:'overnight-update', event:'auto-update-result', ts:Math.floor(Date.now()/1000)-61+seq,
+    seq, detail:{outcome:seq ? 'no-update' : 'failed', from:'v1.0.'+seq},
+  }))
+  await page.route('**/api/audit/log*',r=>r.fulfill({json:{entries,total:61,chain_valid:true,append_failures:0}}))
+  await page.goto('/#audit')
+  const log = page.locator('[data-panel-id="audit-log"]')
+  await log.getByRole('button',{name:'60 nightly checks, nothing new'}).press('Enter')
+  await log.getByRole('button',{name:'Show 25 more'}).press('Enter')
+  await log.getByRole('button',{name:'Show 11 more'}).press('Enter')
+  await expect(log.locator('tbody tr')).toHaveCount(62)
+  await expect(log.locator('tbody tr').first()).toContainText('failed')
+  await expect(log.locator('tbody tr').filter({hasText:'no-update'})).toHaveCount(60)
+})
