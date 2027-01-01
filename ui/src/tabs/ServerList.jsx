@@ -1,14 +1,15 @@
 import { createPortal } from 'react-dom'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
+import { ListPick, SortTh } from '../components/ListParts.jsx'
 import { plainReason } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
-import { pageOf } from '../lib/evidenceRows.js'
+import ListSections from '../components/ListSections.jsx'
+import { serverSection } from '../lib/listSections.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
 import { saysOffline } from '../lib/statusBucket.js'
@@ -59,7 +60,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const every = serverRows(model.rows, hosts)
   const asked = serversAsked(every, status)
   const rows = filterServers(asked, place.find, { type: picked(place.pick, 'type'), sort: place.sort })
-  const page = pageOf(rows, place.page)
+
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
   const has = { offline: every.some((r) => saysOffline(r.raw.status)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
@@ -81,13 +82,13 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
         {model.truncated && <p className="server-hint">Infoblox sent only the first {model.rows.length.toLocaleString()} servers.</p>}
-        <table><thead><tr>
+        <ListSections rows={rows} classify={serverSection} expanded={!!(status || place.find || place.pick)}>{batch => <table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
           {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
           {has.type && <SortTh place={place} by="type">Type</SortTh>}
         </tr></thead>
-          <tbody>{page.rows.map(({ id, raw: h, type }) => {
+          <tbody>{batch.map(({ id, raw: h, type }) => {
             const s = state(h)
             const off = offlineTime(h)
             return <tr key={id} data-server-row={h.name}>
@@ -99,10 +100,9 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
               {has.type && <td className="text-muted">{type && serverType(type)}</td>}
             </tr>
           })}</tbody>
-        </table>
+        </table>}</ListSections>
         {!loading && !rows.length && <p>{every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
         <ViaLine via={via} />
-        <Pager page={page} onPage={(to) => place.set({ page: to })} what="servers" of={`${rows.length.toLocaleString()} servers`} />
       </>}
     </div>
   )
