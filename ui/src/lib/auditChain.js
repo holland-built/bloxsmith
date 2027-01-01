@@ -217,7 +217,7 @@ export function foldNightly(rows, open) {
   const quiet = rows.filter((r) => r._nothingNew)
   if (quiet.length < 2) return rows
   const { _ms, actor, event } = quiet[0]
-  const line = { _key: 'nightly-fold', _fold: true, _weight: open ? 0 : quiet.length, _ms, actor, event, detail: `${quiet.length.toLocaleString()} nightly checks, nothing new` }
+  const line = { _key: 'nightly-fold', _fold: true, _ms, actor, event, detail: `${quiet.length.toLocaleString()} nightly checks, nothing new` }
   return rows.flatMap((r) => (!r._nothingNew ? [r] : r !== quiet[0] ? [] : open ? [line, ...quiet] : [line]))
 }
 
