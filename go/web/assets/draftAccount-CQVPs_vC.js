@@ -1,0 +1,1 @@
+import{R as e,b as t}from"./api-81VKu1Qo.js";function n(){let n=t(`/api/vault/status`).data,r=t(n&&!n.active?`/api/desk/runs`:null).data;return e(n,r)}export{n as t};
