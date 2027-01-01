@@ -1,5 +1,5 @@
 import ListSections from '../components/ListSections.jsx'
-import { deviceSection, inventoryScope, inventoryTypes } from '../lib/listSections.js'
+import { deviceSection, deviceTotal, inventoryScope, inventoryTypes } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -454,7 +454,8 @@ function AssetList({ list, byType, onType, allTotal, managed, onManaged, onShowA
   const d = good ?? (waiting || sameList ? held.data : list.data)
   const unavailable = failed && !sameList
   const rows = d?.rows ?? []
-  const total = typeof d?.total === 'number' ? d.total : null
+  const total = deviceTotal(d)
+  const partial = d?.truncated || d?.availability === 'partial'
   const hasMore = d?.has_more === true
   // While the next read is on its way, the page is the one its rows are from.
   const at = readOf((waiting && !sameRead) || nextFailed ? held.page : page)
@@ -559,7 +560,7 @@ function AssetList({ list, byType, onType, allTotal, managed, onManaged, onShowA
     return () => window.removeEventListener('popstate', onPop)
   }, [onSelect])
 
-  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === readOf(page) ? list.refetch() : onPage(to * PAGE_SIZE / DEVICE_ROWS))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null || d?.truncated ? null : countOf(total, 'device')} busy={list.loading} />
+  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === readOf(page) ? list.refetch() : onPage(to * PAGE_SIZE / DEVICE_ROWS))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
 
   return (
     // Full width: the box holds the list and the device beside it, so the table's
@@ -581,7 +582,7 @@ function AssetList({ list, byType, onType, allTotal, managed, onManaged, onShowA
               <div ref={switchRef} className="as-managed-switch" role="group" aria-label="Managed devices filter">
                 {[['true', 'Managed', 'managed'], ['false', 'Unmanaged', 'unmanaged'], ['all', 'All', 'all']].map(([value, label, key]) => (
                   <button key={value} type="button" aria-pressed={managed === value} disabled={!!change} onClick={() => onManaged(value)}>
-                    {label} {typeof d?.counts?.[key] === 'number' ? d.counts[key].toLocaleString() : '—'}
+                    {label} {!partial && !unavailable && typeof d?.counts?.[key] === 'number' ? d.counts[key].toLocaleString() : '—'}
                   </button>
                 ))}
               </div>
@@ -623,6 +624,8 @@ function AssetList({ list, byType, onType, allTotal, managed, onManaged, onShowA
             // The whole reason this branch is separate from the one below: a feed
             // that could not be read must never render as a tenant with no assets.
             <div className="ev-pad"><FeedUnavailable reason={reasonOf(list)} label="Couldn't load Devices" onRetry={() => list.refetch()} /></div>
+          ) : partial && !rows.length ? (
+            <p role="status">Only part of the device list was read. The number of matches is unknown.</p>
           ) : byType && widest && !mismatch && !selected && !page && !ticked.length && rows.length ? (
             <div className="list-sections" aria-label="All devices by type" role="group">
               {byType.map(t => <div key={t.label}>
@@ -653,7 +656,7 @@ function AssetList({ list, byType, onType, allTotal, managed, onManaged, onShowA
               )}
                 <div className="as-asset-list">
                   {(hasMore || at > 0 || total !== rows.length || d.truncated) && <p role="status">
-                    {inventoryScope(rows.length, d.truncated ? null : total)} Groups cover only the devices loaded on this page.
+                    {inventoryScope(rows.length, total)} Groups cover only the devices loaded on this page.
                   </p>}
                   <ListSections rows={visible} classify={deviceSection} expanded={!!(searched || type || gap)}>{batch => <AssetTable
                     section

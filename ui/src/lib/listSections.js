@@ -59,3 +59,8 @@ export function inventoryTypes(types, total) {
   if (types.reduce((n,t) => n + t.count, 0) !== total || new Set(types.map(t => t.label)).size !== types.length) return null
   return [...types].sort((a,b) => Number(b.label === 'Unclassified') - Number(a.label === 'Unclassified') || b.count - a.count)
 }
+
+export function deviceTotal(data) {
+  if (!data || data.truncated || ['error','partial'].includes(data.availability)) return null
+  return Number.isSafeInteger(data.total) && data.total >= 0 ? data.total : null
+}
