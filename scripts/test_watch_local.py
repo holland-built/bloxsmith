@@ -181,6 +181,33 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(entry["failed_days"], 1)
         self.assertNotIn("outage", entry)
 
+    def test_outage_is_reported_after_github_recovers(self):
+        path = self.work / "state.json"
+        settings = {"repo": "example/project"}
+        with (patch.object(watch, "checkout", side_effect=OSError),
+              patch.object(watch, "portal_key") as portal_key,
+              patch.object(watch, "sync_issue", side_effect=OSError),
+              self.assertLogs(watch.LOG)):
+            for offset in range(3):
+                self.assertEqual(watch.run(settings, path, TODAY + timedelta(days=offset)), 1)
+        portal_key.assert_not_called()
+        with (patch.object(watch, "checkout"), patch.object(watch, "sync_issue") as issues,
+              patch.object(watch, "portal_key", return_value="fake"),
+              patch.object(watch, "catalog_report", return_value=""),
+              patch.object(watch_security, "scan", return_value=("", [])),
+              patch.object(upstream_sync, "report", return_value="")):
+            self.assertEqual(watch.run(settings, path, TODAY + timedelta(days=3)), 0)
+        outages = [call for call in issues.call_args_list if call.args[2]]
+        self.assertEqual(len(outages), 3)
+        for call in outages:
+            self.assertIn("Could not check", call.args[2])
+            self.assertTrue(call.kwargs["close"])
+
+    def test_source_manifests_watch_the_two_code_projects(self):
+        root = ROOT.parent
+        paths = {path.parent.name for path, *_ in upstream_sync.sources(root)}
+        self.assertEqual(paths, {"uddi_automation_toolkit", "uddi_self_service_example"})
+
     def test_key_file_and_captured_keychain_output(self):
         key = self.work / "example-key"
         key.write_text("fake-secret\n")

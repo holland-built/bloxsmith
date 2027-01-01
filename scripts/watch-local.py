@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Watch Bloxsmith from a Mac. See docs/DEV_NOTES.md for setup."""
+import sys
+
+sys.dont_write_bytecode = True
+
 import argparse
 import fcntl
 import json
@@ -11,13 +15,11 @@ import plistlib
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import tomllib
 from datetime import date, timedelta
 from urllib.parse import urlsplit
 
-sys.dont_write_bytecode = True
 import mcp_diff
 import upstream_sync
 import watch_security
@@ -334,8 +336,10 @@ def main(argv=None):
         LOG.addHandler(handler)
         LOG.setLevel(logging.INFO)
         try:
-            settings_path = args.settings.expanduser()
+            settings_path = args.settings.expanduser().resolve()
             settings = tomllib.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
+            if settings.get("key_file"):
+                settings["key_file"] = str(settings_path.parent / Path(settings["key_file"]).expanduser())
             return run(settings, app / "state.json", date.today())
         except Exception:
             LOG.error("Could not check. Could not read settings or save watcher state.")
