@@ -25,7 +25,7 @@ export function serverSection({raw}) {
 }
 
 export function deviceSection(row) {
-  if (!row.type || /^unknown$/i.test(row.type)) return [0, 'Type unknown']
+  if (!row.type || /^(unknown|unclassified)$/i.test(row.type)) return [0, 'Type unknown']
   if (row.managed == null) return [0, 'Management status unknown']
   if (!row.managed) return [0, 'Unmanaged']
   return [1, row.type]
@@ -46,4 +46,12 @@ export function inventoryScope(loaded, total) {
   const n = loaded.toLocaleString('en-US')
   if (!Number.isSafeInteger(total) || total < loaded) return (loaded ? n + ' loaded · ' : '') + 'Total unknown'
   return total === loaded ? '' : n + ' loaded of ' + total.toLocaleString('en-US')
+}
+
+// The type feed covers all devices, including unmanaged ones. A missing
+// label or a capped read must leave the ordinary list available.
+export function inventoryTypes(types, total) {
+  if (!Array.isArray(types) || !types.length || !types.every(t => t.label && Number.isSafeInteger(t.count) && t.count >= 0)) return null
+  if (types.reduce((n,t) => n + t.count, 0) !== total || new Set(types.map(t => t.label)).size !== types.length) return null
+  return [...types].sort((a,b) => Number(b.label === 'Unclassified') - Number(a.label === 'Unclassified') || b.count - a.count)
 }

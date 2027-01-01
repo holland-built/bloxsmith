@@ -40,3 +40,12 @@ test('10,000 rows with missing or inconsistent metadata never become an account 
   assert.equal(inventoryScope(5000, null), '5,000 loaded · Total unknown')
   assert.equal(inventoryScope(0, null), 'Total unknown')
 })
+
+import { inventoryTypes } from './listSections.js'
+test('only complete type counts can replace a 10,000-device list', () => {
+  const types = [{label:'Laptop',count:9999},{label:'Unclassified',count:1}]
+  assert.equal(inventoryTypes(types,10000)[0].label,'Unclassified')
+  assert.equal(inventoryTypes(types,10001),null)
+  assert.equal(inventoryTypes([{label:'Laptop',count:null}],0),null)
+  assert.equal(deviceSection({type:'Unclassified',managed:true})[0],0)
+})
