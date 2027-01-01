@@ -61,7 +61,10 @@ import { installBaselineWorld } from './page-fixtures';
 async function* views(page: import('@playwright/test').Page) {
   for (const tab of TABS) {
     await page.goto(`/#${tab}`);
-    if (tab === 'incidents') await openOverviewDetails(page);
+    if (tab === 'incidents') {
+      await openOverviewDetails(page);
+      await expect(page.locator('[data-panel-id="incidents-soc-queue"] tbody td').first()).toBeVisible();
+    }
     await page.waitForTimeout(1000);
     yield tab;
     const inner = page.locator('.page-tabs [role=tab]');
@@ -401,7 +404,7 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
             return;
           }
           if (table.closest('.quick-zones, .quick-nets, [data-sec-list]')) {
-            table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, table.closest('[data-sec-list]') ? 'Security list' : table.closest('.quick-nets') ? 'Network list' : 'Zone list', 32));
+            table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, table.closest('[data-sec-list]') ? 'Security list' : table.closest('.quick-nets') ? 'Network list' : 'Zone list', cell.closest('.list-band') ? 28 : 32));
             return;
           }
           const panel = table.closest('[data-panel-id]')?.getAttribute('data-panel-id') || `table-${ti}`;
@@ -416,6 +419,11 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
           });
           Array.from(table.querySelectorAll('tbody tr')).forEach((tr) => {
             Array.from(tr.children).forEach((td, ci) => {
+              // Group headings use 14px per side and are outside the column measurer.
+              if (tr.matches('.list-band')) {
+                check(td, 'group heading', panel, 28);
+                return;
+              }
               counts.td++;
               check(td, 'td', panel, CELL_PAD);
               // ONLY a `badge: true` column, and the restriction is load-bearing

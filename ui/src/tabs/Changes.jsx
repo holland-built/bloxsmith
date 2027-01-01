@@ -453,7 +453,7 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
           {(row, i) => renderRow(row, i, true)}
         </GroupRows> : <>
           <GroupHeading label={failures ? 'Needs a look' : 'Changes by people'} columns={6}
-            count={people.length ? people.length.toLocaleString() + (peoplePartial ? '+' : '') : '—'}
+            count={people.length ? groupCounts({ total: people.length.toLocaleString(), deletions: people.filter(isDeletion).length }, peoplePartial) : '—'}
             urgent={!!failures} shown={open} toggle={() => setOpen(!open)}
             note={failures ? 'Changes by people · ' + failures + ' failed' : null} />
           {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}

@@ -87,7 +87,7 @@ test('5: Today merges people from both reads and keeps their own coverage', asyn
   await day(page, 'Today').click();
   const people = table(page).locator('[data-changes-people-list]');
   await expect(people.locator('th[scope="row"]')).toHaveText(['test.operator@example.com', 'pat@example.com']);
-  await expect(people.locator('h2 + span')).toHaveText('2 · 1 deleted');
+  await expect(people.locator('.band-count')).toHaveText('2 · 1 deleted');
   await expect(page.locator('[data-changes-cell="deletions"] .ov-num')).toHaveText('1');
   await expect(day(page, 'Today (partial)')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-changes-cap]')).toBeVisible();

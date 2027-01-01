@@ -26,7 +26,13 @@ for (const c of CHARTS) {
     if (!c.panel) await page.route('**/api/chart?*', (r) => r.fulfill({ json: { status: 'ok', query: {}, rows: [5, 9, 12, 7].map((v, i) => ({ 'DnsActivityV1.timestamp.day': `2026-10-2${i}T00:00:00.000`, 'DnsActivityV1.total_query_count': String(v) })) } }));
     await page.goto(`/#${c.tab}`);
     if (c.tab === 'incidents') await openOverviewDetails(page);
-    if (c.tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
+    if (c.tab === 'dns') {
+      // Wait for the fixture-backed DNS page before switching away from Zones.
+      await expect(page.getByRole('textbox', { name: 'Filter zones' })).toBeVisible();
+      const traffic = page.getByRole('tab', { name: /^Traffic/ });
+      await traffic.click();
+      await expect(traffic).toHaveAttribute('aria-selected', 'true');
+    }
     if (c.tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator(c.panel ? `[data-panel-id="${c.panel}"]` : '[data-chart-result]');
     const surface = card.locator('.recharts-surface').first();
