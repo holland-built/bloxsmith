@@ -64,12 +64,15 @@ export function recordQuery(query) {
 // The DNS records whose name matched (GET /api/search/dns), each opening its own page.
 function recordItems(records) {
   const out = []
+  const seen = new Set()
   for (const r of Array.isArray(records) ? records : []) {
     const value = r?.absolute_name_spec || r?.name_in_zone
     const href = value && itemHref({ kind: 'record', value, id: String(r.id ?? '').startsWith('dns/record/') ? r.id : undefined })
-    if (href && !out.some((o) => o.hash === href.slice(1))) out.push({ id: `record-${out.length + 1}`, label: value, note: ['DNS record', r.type].filter(Boolean).join(' · '), hash: href.slice(1) })
+    if (!href || seen.has(href)) continue
+    seen.add(href)
+    out.push({ id: `record-${out.length + 1}`, label: value, note: ['DNS record', r.type].filter(Boolean).join(' · '), hash: href.slice(1) })
   }
-  return out.slice(0, 12)
+  return out
 }
 
 // Search the current account's dashboard snapshot locally, without sending a
@@ -85,7 +88,6 @@ function matchingItems(data, query) {
     const other = String(alias || '').toLowerCase()
     if (!name.includes(query) && !other.includes(query)) return
     const list = name === query ? exact : other === query ? aliases : partial
-    if (list.length >= 12) return
     const href = itemHref({ kind, value, id, view })
     if (!href || seen.has(href)) return
     seen.add(href)
@@ -104,7 +106,7 @@ function matchingItems(data, query) {
     if (n.addr && n.cidr != null) add('network', n.addr + '/' + n.cidr, n.name, n.id?.startsWith('ipam/subnet/') ? n.id : undefined)
   }
   for (const l of rows(data.leases)) add('address', l.addr, l.host)
-  return [...exact, ...aliases, ...partial].slice(0, 12)
+  return [...exact, ...aliases, ...partial]
 }
 
 // Keep IQ results separate from the inventory cap. An exact IP must survive
@@ -124,12 +126,12 @@ function matchingActions(actions, query) {
     const hits = fields.includes(query) ? exact : partial
     hits.push({ id: 'iq-' + id, label: title, note: target ? 'IQ action · ' + target : 'IQ action', hash: 'incidents?action=' + id })
   }
-  return [...exact, ...partial].slice(0, 12)
+  return [...exact, ...partial]
 }
 
 // Keep the first match identical to Enter in the header. Arrow keys use
 // the displayed order, including after a late DNS response.
-export function searchSections(hits) {
+export function searchSections(hits, limits = {}) {
   const groups = new Map()
   for (const hit of hits) {
     const kind = hit.note?.split(' · ')[0]
@@ -142,8 +144,15 @@ export function searchSections(hits) {
   }
   let start = 0
   return [...groups.values()].map(group => {
-    const result = { ...group, start }
-    start += group.rows.length
+    const total = group.rows.length
+    const limit = limits[group.label] ?? 12
+    const rows = group.rows.slice(0, limit)
+    if (total > limit) rows.push({
+      id: 'more-' + encodeURIComponent(group.label), more: group.label,
+      label: 'Show ' + Math.min(25, total - limit) + ' more ' + group.label.toLowerCase(),
+    })
+    const result = { ...group, rows, start, total }
+    start += rows.length
     return result
   })
 }

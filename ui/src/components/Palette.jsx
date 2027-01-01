@@ -22,6 +22,7 @@ const NO_RECORDS = []
 
 export default function Palette({ tabs, jobs = [], opens, onPick, search, onClose }) {
   const [q, setQ] = useState(search.text)
+  const [limits, setLimits] = useState({})
   const [idx, setIdx] = useState(0)
   const inputRef = useRef(null)
   // Whether picking a result has already sent focus elsewhere (a tab change
@@ -53,9 +54,10 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const fellBack = current && Number(found.data?._via?.api) > 0 ? found.data._via : null
   const { hits: matches, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
 
-  const groups = useMemo(() => searchSections(matches), [matches])
+  const groups = useMemo(() => searchSections(matches, limits), [matches, limits])
   const hits = useMemo(() => groups.flatMap(g => g.rows), [groups])
-  const partial = snapshotError || (current && (found.error || found.data?.status === 'error'))
+  const partial = snapshotError || ['hosts', 'subnets', 'zones', 'leases'].some(k => data?._meta?.[k] === 'error')
+    || (current && (found.error || found.data?.status === 'error' || found.data?.availability === 'error'))
 
   const limited = data?._totals?.degraded || ['hosts', 'subnets'].some(k => data?._totals?.[k] > data?.[k]?.length)
     || ['zones', 'leases', 'subnets'].some(k => data?.[k]?.length >= 5000)
@@ -68,6 +70,11 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   }, [idx, hits])
 
   function pick(t) {
+    if (t.more) {
+      setLimits(prev => ({ ...prev, [t.more]: (prev[t.more] ?? 12) + 25 }))
+      inputRef.current?.focus()
+      return
+    }
     pickedRef.current = true
     onClose()
     // A tab still goes through onPick, so App.jsx keeps owning tab navigation.
@@ -91,12 +98,12 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
         <input {...MACHINE_TEXT}
           ref={inputRef}
           value={q}
-          onChange={(e) => { setQ(e.target.value); setIdx(0) }}
+          onChange={(e) => { setQ(e.target.value); setIdx(0); setLimits({}) }}
           onKeyDown={(e) => {
             // The input is the only tab stop in here, so Tab has nowhere to go
             // but out into the page behind the overlay.
             if (e.key === 'Tab') e.preventDefault()
-            else if (e.key === 'ArrowDown') setIdx((i) => Math.min(i + 1, hits.length - 1))
+            else if (e.key === 'ArrowDown') setIdx((i) => Math.max(0, Math.min(i + 1, hits.length - 1)))
             else if (e.key === 'ArrowUp') setIdx((i) => Math.max(i - 1, 0))
             else if (e.key === 'Enter' && hits[idx]) {
               // Closing hands focus back to the opener during this keydown, so
@@ -121,7 +128,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
           {hits.length === 0 && !partial && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
           {groups.map(group => <div role="group" key={group.label} aria-label={group.label}>
-            <div className="px-4 py-1 text-note text-muted">{group.label} · {group.rows.length} shown</div>
+            <div className="px-4 py-1 text-note text-muted">{group.label} · {group.total.toLocaleString()} found</div>
             {group.rows.map((t, offset) => {
               const i = group.start + offset
               return (

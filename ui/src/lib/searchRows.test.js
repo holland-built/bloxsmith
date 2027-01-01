@@ -146,3 +146,14 @@ test('search sections keep the top hit and keyboard order within kinds', async (
   assert.deepEqual(groups.map(g=>[g.label,g.start,g.rows.length]), [['Servers',0,2],['Pages',2,1]])
   assert.deepEqual(groups.flatMap(g=>g.rows),[rows[0],rows[2],rows[1]])
 })
+
+test('10,000 server matches cannot crowd a DNS zone out of search', async () => {
+  const { searchSections } = await import('./searchRows.js')
+  const hosts = Array.from({length:10000}, (_,i) => ({name:'sample-' + i}))
+  const {hits} = searchHits([], [], 'sample', null, {hosts, zones:[{fqdn:'sample.example'}]})
+  const groups = searchSections(hits, {})
+  assert.equal(groups[0].total,10000)
+  assert.equal(groups[0].rows.length,13)
+  assert.equal(groups[1].rows[0].label,'sample.example')
+  assert.equal(searchSections(hits, {Servers:25})[0].rows.length,26)
+})
