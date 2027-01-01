@@ -1,3 +1,4 @@
+import { GroupRows } from './GroupedList.jsx'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useFontsLoaded } from '../lib/fonts.js'
 import { useThemeColors } from '../lib/theme.jsx'
@@ -224,7 +225,7 @@ export function DataTable({
   what,
   of,
   always,
-  section = false,
+  section = false, classify, expanded, groupLinks, layout,
   narrowed = '',
   sort,
   onSort,
@@ -349,7 +350,7 @@ export function DataTable({
     // measuring. Empty on the very first pass (nothing painted yet), which is
     // fine: the row set that triggers this effect paints on the next commit and
     // re-measures then.
-    const bodyRows = wrapper.querySelectorAll('tbody tr')
+    const bodyRows = wrapper.querySelectorAll('tbody tr:not(.list-band, [data-group-more])')
 
     // The intrinsic width of a `render` column, taken by LAYING THE CELLS OUT
     // rather than by reconstructing a number from their text.
@@ -781,7 +782,7 @@ export function DataTable({
     ) : null
 
   const table = (
-    <table role={roles.table} className={`w-full ${tableLayoutClass} border-collapse text-copy${phone ? ' dt-stack' : ''}`}>
+    <table role={roles.table} className={`${classify ? "grouped-data " : ""}w-full ${tableLayoutClass} border-collapse text-copy${phone ? ' dt-stack' : ''}`}>
       <thead role={roles.group} className={phone ? 'sr-only' : undefined}>
         <tr role={roles.row}>
           {cols.map((c) => {
@@ -824,7 +825,7 @@ export function DataTable({
         </tr>
       </thead>
       <tbody role={roles.group}>
-        {visible.map((r, i) => {
+        <GroupRows layout={layout} wideFirst={!!onRowClick} rows={visible} classify={classify} expanded={expanded} columns={cols.length}>{(r, i) => {
           // The heading is the name the row's button says (rowName), so a
           // rowLabel wins: the column showing those words, or nameCol's pick.
           const name = phone ? rowName(r, cols) : null
@@ -925,8 +926,9 @@ export function DataTable({
             })}
           </tr>
           )
-        })}
+        }}</GroupRows>
       </tbody>
+      {groupLinks?.(cols.length)}
     </table>
   )
 

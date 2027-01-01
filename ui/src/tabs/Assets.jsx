@@ -1,4 +1,4 @@
-import ListSections from '../components/ListSections.jsx'
+import { GroupHeading } from '../components/GroupedList.jsx'
 import { deviceSection, deviceTotal, inventoryTypes } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -563,6 +563,15 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
   }, [onSelect])
 
   const table = batch => <AssetTable
+    classify={localGroups || byType ? deviceSection : undefined}
+    expanded={visible.length <= 3 || visible.every(r => deviceSection(r)[0] !== 0)}
+    groupLinks={columns => byType && !selected && !page && !ticked.length && !unavailable && !partial ?
+      <tbody aria-label="All devices by type">
+        <tr className="list-band"><th colSpan={columns}>All devices by type · account totals</th></tr>
+        {byType.map(t => <GroupHeading key={t.label} wideFirst columns={columns} disabled={!!change}
+          label={t.label === UNCLASSIFIED ? 'Type unknown' : t.label} count={t.count}
+          toggle={() => onType(t.label)} />)}
+      </tbody> : null}
     section={localGroups}
     ticks={ticks}
     onTicks={setTicks}
@@ -605,17 +614,6 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
               </div>
             {headline && <p className="ev-summary" data-asset-headline="">{headline}</p>}
             {typesFailed && <p role="status" className="ev-summary">Couldn’t read device type counts.</p>}
-            {byType && !selected && !page && !ticked.length && !unavailable && !partial && <>
-              <h3>All devices by type</h3>
-              <div className="list-sections" aria-label="All devices by type" role="group">
-                {byType.map(t => <div key={t.label}>
-                  <button type="button" disabled={!!change} className="section-toggle" onClick={() => onType(t.label)}>
-                    <span className={t.label === UNCLASSIFIED ? 'text-warn' : ''}>{t.label === UNCLASSIFIED ? 'Type unknown' : t.label}</span>
-                    <span>{t.count.toLocaleString()}</span>
-                  </button>
-                </div>)}
-              </div>
-            </>}
             {!byAddress && <p className="ev-summary" data-asset-line="">
               {listLine({ managed, type, gap, searched, sort })}
               {(type || gap) && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => { heading.current?.focus({ preventScroll: true }); if (widest) onManaged('true'); else onShowAll() }}>{widest ? 'Show managed devices' : 'Show all devices'}</button></>}
@@ -675,7 +673,7 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
                 </p>
               )}
                 <div className="as-asset-list">
-                  {localGroups ? <ListSections rows={visible} classify={deviceSection}>{table}</ListSections> : table(visible)}
+                  {table(visible)}
                 </div>
               {!localGroups && pager}
             </>

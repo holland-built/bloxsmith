@@ -1,3 +1,4 @@
+import { GroupRows } from '../components/GroupedList.jsx'
 import { createPortal } from 'react-dom'
 import Select from '../components/ax/Select.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -9,7 +10,6 @@ import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
-import ListSections from '../components/ListSections.jsx'
 import { inventoryScope, serverSection } from '../lib/listSections.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
@@ -90,13 +90,13 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
         {!loading && incomplete && <p role="status" className="server-hint">{scope || 'Only part of the server list was read'}. Groups cover the servers loaded.</p>}
-        <ListSections place={place} rows={rows} classify={row => serverSection(row, place.group)} expanded={rows.length <= 12 || !!(status || place.find || place.pick)}>{batch => <table><thead><tr>
+        <div className="grouped-table"><table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
           {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
           {has.type && <SortTh place={place} by="type">Type</SortTh>}
         </tr></thead>
-          <tbody>{batch.map(({ id, raw: h, type }) => {
+          <tbody><GroupRows place={place} rows={rows} classify={row => serverSection(row, place.group)} expanded={rows.length <= 12 || !!(status || place.find || place.pick)} columns={3 + Number(has.offline) + Number(has.site) + Number(has.type)}>{({ id, raw: h, type }) => {
             const s = state(h)
             const off = offlineTime(h)
             return <tr key={id} data-server-row={h.name}>
@@ -107,8 +107,8 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
               <td>{blank(h.ip) && <ItemLink kind="address" value={h.ip}>{h.ip}</ItemLink>}</td>
               {has.type && <td className="text-muted">{type && serverType(type)}</td>}
             </tr>
-          })}</tbody>
-        </table>}</ListSections>
+          }}</GroupRows></tbody>
+        </table></div>
         {!loading && !rows.length && <p>{incomplete ? 'No match in the servers read.' : every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
         <ViaLine via={via} />
       </>}

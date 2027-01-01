@@ -1,3 +1,4 @@
+import { GroupHeading } from '../components/GroupedList.jsx'
 import { historySince } from '../lib/pageAhead.js'
 import HistoryItem, { CopyId } from '../components/HistoryItem.jsx'
 import CalmTime from '../components/CalmTime.jsx'
@@ -434,7 +435,9 @@ function PersonGroup({ group, renderRow }) {
 }
 
 function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
+  const [open, setOpen] = useState(true)
   const { people, automatic: groups } = parts
+  const failures = people.filter(isFailure).length
   const grouped = !peopleNote && !picked && !search && people.length > PAGE_ROWS
   const [peopleRows, pager] = useBatch(grouped ? peopleGroups(people) : people, picked || search, grouped)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
@@ -443,14 +446,16 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
       <thead><tr>
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
-      <tbody data-changes-people-list="" aria-labelledby="chg-group-people">
-        <tr className="calm-group">
-          <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2>{people.length > 0 && <span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, peoplePartial)}</span>}</th>
-        </tr>
+      <tbody data-changes-people-list="" aria-label="Changes by people">
+        <tr className="sr-only"><th colSpan={6}><h2>Changes by people</h2></th></tr>
+        <GroupHeading label={failures ? 'Needs a look' : 'Changes by people'} columns={6}
+          count={people.length ? people.length.toLocaleString() + (peoplePartial ? '+' : '') : '—'}
+          urgent={!!failures} shown={open} toggle={() => setOpen(!open)}
+          note={failures ? 'Changes by people · ' + failures + ' failed' : null} />
         {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
-        {grouped ? peopleRows.map(group => <PersonGroup key={group.key} group={group} renderRow={renderRow} />)
-          : peopleRows.map((row, i) => renderRow(row, i, true))}
-        {pager(grouped ? 'groups' : 'changes by people')}
+        {open && (grouped ? peopleRows.map(group => <PersonGroup key={group.key} group={group} renderRow={renderRow} />)
+          : peopleRows.map((row, i) => renderRow(row, i, true)))}
+        {open && pager(grouped ? 'groups' : 'changes by people')}
       </tbody>
       {[...groups].sort((a,b) => b.failures - a.failures).map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
     </table>
@@ -471,15 +476,17 @@ function AutomaticGroup({ group, partial, searching, renderRow }) {
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
   return (
     <tbody data-changes-group={group.resource} aria-label={name}>
-      <tr className="calm-group">
-        <th scope="rowgroup" colSpan={6} title={group.resource}>
+      <tr className="calm-group list-band">
+        <th scope="rowgroup" colSpan={2} title={group.resource}>
           <h2>
             <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span> {name} · automatic{' '}
-              <span>{groupCounts(group, partial)}</span>{' '}
-              <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
             </button>
           </h2>
+        </th>
+        <th className="band-count">{groupCounts(group, partial)}</th>
+        <th colSpan={3}>
+              <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
         </th>
       </tr>
       {open && rows.map((row, i) => renderRow(row, i, false))}

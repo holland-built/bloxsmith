@@ -1,10 +1,11 @@
+import { sections } from '../lib/listSections.js'
 // Give useListPlace options grouped:true. Pass sorted rows (unique string id),
 // found (the filtered subset), and choices [{key,label,plural,of(row),name?(row),
 // child?, compare?, first?, limit?, groupDetail?}]. needs(row) marks urgent rows, quiet(row) returns a fold label.
 // Supply row/worst/detail renderers, headings and optional status/foot content.
 // Optional layout returns groups, open alerts and a folded bottom group.
 // pinned keeps an editing row mounted even when filtered out.
-import { Fragment, useRef } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import Select from './ax/Select.jsx'
 import TextInput from './ax/TextInput.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -168,4 +169,54 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
       </div></aside>}
     </div>
   </div>
+}
+
+// Tables with their own columns keep one sortable header. This body shares
+// the same disclosure, count and incremental reveal across the columns.
+export function useGroupLayout(rows, classify, expanded, place) {
+  const [local, setLocal] = useState({ open: [], more: {} })
+  if (!classify) return null
+  const state = place || local
+  const set = patch => place ? place.set(patch) : setLocal({ ...local, ...patch })
+  const groups = sections(rows, r => {
+    const [order, label] = classify(r)
+    return order <= 0 ? [0, 'Needs a look'] : [order, label]
+  })
+  return groups.map(group => {
+    const key = encodeURIComponent(group.key)
+    const summary = group.rows.some(r => r._fold)
+    const initial = expanded || !group.order || groups.length === 1
+    const shown = summary || state.open.includes(key) || (initial && !state.open.includes('-' + key))
+    const limit = state.more[key] ?? (summary ? 25 : expanded || group.rows.length <= 4 ? 12 : 4)
+    const visible = shown ? group.rows.slice(0,limit) : []
+    const toggle = () => set({ open: [...state.open.filter(k => k !== key && k !== '-' + key), shown ? '-' + key : key] })
+    const more = () => set({ more: { ...state.more, [key]: limit + 25 } })
+    return { ...group, summary, shown, visible, toggle, more }
+  })
+}
+
+export function GroupRows({ rows, classify, expanded, place, columns, children, wideFirst, layout }) {
+  const own = useGroupLayout(rows, layout ? null : classify, expanded, place)
+  const groups = layout || own
+  if (!groups) return rows.map(children)
+  return groups.map(g => <Fragment key={g.key}>
+    {!g.summary && <GroupHeading wideFirst={wideFirst} columns={columns} label={g.label} count={g.rows.length}
+      urgent={!g.order} shown={g.shown} toggle={g.toggle} />}
+    {g.visible.map(children)}
+    {g.shown && g.visible.length < g.rows.length && <tr data-group-more=""><td colSpan={columns}>
+      <button type="button" className="text-link" onClick={g.more}>
+        Show {Math.min(25, g.rows.length - g.visible.length)} more
+      </button>
+    </td></tr>}
+  </Fragment>)
+}
+
+export function GroupHeading({label, count, columns, shown, toggle, urgent, note, wideFirst, disabled}) {
+  return <tr className={urgent ? 'list-band urgent' : 'list-band'}>
+    <th colSpan={wideFirst ? 2 : 1}><button disabled={disabled} type="button" className="section-toggle" aria-expanded={shown} onClick={toggle}>
+      <span aria-hidden="true">{shown ? '▾' : '▸'}</span> {label}
+    </button></th>
+    <th className="band-count">{count.toLocaleString('en-US')}</th>
+    {columns > (wideFirst ? 3 : 2) && <th colSpan={columns-(wideFirst ? 3 : 2)}>{note}</th>}
+  </tr>
 }
