@@ -16,6 +16,7 @@ function Section({ group, initial, place, children }) {
   const [batch, setBatch] = useState(25)
   const key = encodeURIComponent(group.key)
   const limit = place?.more[key] ?? batch
+  const summary = group.rows.some(r => r._fold)
   const shown = place ? (place.open.includes(key) || (initial && !place.open.includes('-' + key))) : open ?? initial
   function toggle() {
     if (!place) return setOpen(!shown)
@@ -27,11 +28,11 @@ function Section({ group, initial, place, children }) {
     place.set({ more: { ...place.more, [key]: limit + 25 } })
   }
   return <div>
-    <button type="button" className="section-toggle" aria-expanded={shown} onClick={toggle}>
+    {!summary && <button type="button" className="section-toggle" aria-expanded={shown} onClick={toggle}>
       <span className={group.order <= 0 ? 'text-warn' : ''}>{group.label}</span>
       <span>{group.rows.reduce((sum, r) => sum + (r._weight ?? 1), 0).toLocaleString('en-US')}</span>
-    </button>
-    {shown && <>
+    </button>}
+    {(summary || shown) && <>
       {children(group.rows.slice(0, limit))}
       {limit < group.rows.length && <button type="button" className="text-link" onClick={more}>
         Show {Math.min(25, group.rows.length - limit)} more

@@ -666,7 +666,9 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
         <ListSections rows={drawn} classify={auditSection} expanded={!!(filter || event || actor) || sorted.length <= 3}>{batch => <DataTable
           section
           rows={batch}
-          columns={columns}
+          // The summary has its own disclosure. Do not add four more
+          // keyboard stops to sort a single line.
+          columns={batch.some(r => r._fold) ? columns.map(c => ({ ...c, sortable: false })) : columns}
           rowKey={(r) => r._key}
           narrowed={`${filter}|${event}|${actor}`}
           what="entries"
