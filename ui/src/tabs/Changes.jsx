@@ -28,6 +28,7 @@ import {
   isFailure,
   isOutOfHours,
   changeOrder,
+  peopleGroups,
   notability,
   peopleCapNotice,
   repeats,
@@ -402,7 +403,7 @@ function groupCounts(group, partial) {
   return parts.join(' · ')
 }
 
-function useBatch(rows, narrowed) {
+function useBatch(rows, narrowed, ordered = false) {
   const [asked, setAsked] = useState({ narrowed, limit: PAGE_ROWS })
   if (asked.narrowed !== narrowed) setAsked({ narrowed, limit: PAGE_ROWS })
   const remaining = rows.length - asked.limit
@@ -411,12 +412,30 @@ function useBatch(rows, narrowed) {
       Show {Math.min(25, remaining)} more {what}
     </button>
   </td></tr>
-  return [changeOrder(rows).slice(0, asked.limit), more]
+  return [(ordered ? rows : changeOrder(rows)).slice(0, asked.limit), more]
+}
+
+function PersonGroup({ group, renderRow }) {
+  const [open, setOpen] = useState(false)
+  const [rows, more] = useBatch(group.rows, '')
+  const first = rows[0]
+  if (group.rows.length === 1) return renderRow(first, 0, true)
+  return <>
+    <tr className="calm-group"><th colSpan={6}>
+      <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span> {shortActor(whoName(first)) || 'Unknown'} · {actionWord(first.action)} {resourceWord(first.resource) || first.resource}
+        <span>{group.rows.length.toLocaleString()} changes{group.failures > 0 && ' · ' + group.failures + ' failed'}</span>
+      </button>
+    </th></tr>
+    {open && rows.map((row, i) => renderRow(row, i, true))}
+    {open && more('changes')}
+  </>
 }
 
 function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
   const { people, automatic: groups } = parts
-  const [peopleRows, pager] = useBatch(people, picked || search)
+  const grouped = !picked && !search && people.length > PAGE_ROWS
+  const [peopleRows, pager] = useBatch(grouped ? peopleGroups(people) : people, picked || search, grouped)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
@@ -428,8 +447,9 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
           <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2>{people.length > 0 && <span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, peoplePartial)}</span>}</th>
         </tr>
         {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
-        {peopleRows.map((row, i) => renderRow(row, i, true))}
-        {pager('changes by people')}
+        {grouped ? peopleRows.map(group => <PersonGroup key={group.key} group={group} renderRow={renderRow} />)
+          : peopleRows.map((row, i) => renderRow(row, i, true))}
+        {pager(grouped ? 'groups' : 'changes by people')}
       </tbody>
       {[...groups].sort((a,b) => b.failures - a.failures).map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
     </table>

@@ -588,3 +588,15 @@ export function changeOrder(rows) {
   }
   return [...failed, ...deleted, ...rest]
 }
+
+export function peopleGroups(rows) {
+  const groups = new Map()
+  for (const row of changeOrder(rows)) {
+    const key = JSON.stringify([row.user, row.action, row.resource])
+    if (!groups.has(key)) groups.set(key, { key, rows: [], failures: 0 })
+    const group = groups.get(key)
+    group.rows.push(row)
+    if (isFailure(row)) group.failures++
+  }
+  return [...groups.values()]
+}
