@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import tomllib
 from datetime import date, timedelta
 from urllib.parse import urlsplit
@@ -31,6 +32,7 @@ DEFAULT_REPO = "holland-built/bloxsmith"
 DEFAULT_PORTAL = "https://csp.infoblox.com"
 SCRIPTS = ("watch-local.py", "watch_security.py", "upstream_sync.py", "mcp_diff.py",
            "mcp_session.py", "catalog_tools.py", "catalog_services.py", "catalog_cubes.py")
+RETRY_AFTER = 60       # seconds
 TITLES = {
     "MCP drift": ("MCP drift detected — baselines need review",
                   "MCP drift check is FAILING — it is not watching for drift"),
@@ -106,12 +108,24 @@ def catalog_report(root, directory, key, portal, today):
                           ("cubes", mcp_diff.diff_cubes)):
         live = directory / f"live_{kind}.json"
         try:
-            output = command(sys.executable, str(HERE / f"catalog_{kind}.py"),
-                             timeout=3000, cwd=root, env=env)
-            validate_catalog(kind, json.loads(output))
+            for attempt in (1, 2):      # one busy answer from the Portal should not fail the night
+                try:
+                    output = command(sys.executable, str(HERE / f"catalog_{kind}.py"),
+                                     timeout=3000, cwd=root, env=env)
+                    validate_catalog(kind, json.loads(output))
+                    break
+                except (OSError, subprocess.SubprocessError, ValueError) as error:
+                    # The error's own text can hold Portal data, so only its type is logged.
+                    LOG.warning("MCP drift: %s read failed, try %d of 2 (%s%s).", kind, attempt,
+                                type(error).__name__,
+                                f", exit {error.returncode}" if hasattr(error, "returncode") else "")
+                    if attempt == 2:
+                        raise
+                    time.sleep(RETRY_AFTER)
             live.write_text(output, encoding="utf-8")
             results.append(compare(root / "scripts" / f"out_{kind}.json", live))
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as error:
+            LOG.warning("MCP drift: %s stopped on %s.", kind, type(error).__name__)
             raise CouldNotCheck(f"Portal {kind} catalog or comparison failed.") from None
     tools, services, cubes = results
     deadlines = mcp_diff.deadlines(mcp_diff._cube_map(live), root=root, today=today)
@@ -284,7 +298,9 @@ def schedule(app, agent, settings_path, install):
     plist = plistlib.loads(template.read_bytes())
     plist["ProgramArguments"] = [sys.executable, str(installed / "watch-local.py"),
                                  "--settings", str(settings_path)]
-    plist["EnvironmentVariables"] = {"PATH": os.environ["PATH"]}
+    # A chat's own short-lived folders must not end up in a job that runs for months.
+    plist["EnvironmentVariables"] = {"PATH": ":".join(
+        p for p in dict.fromkeys(os.environ["PATH"].split(":")) if "/.claude/" not in p and "/tmp/" not in p)}
     agent.parent.mkdir(parents=True, exist_ok=True)
     agent.write_bytes(plistlib.dumps(plist))
     command("launchctl", "bootstrap", domain, str(agent))
