@@ -1,3 +1,5 @@
+import ListSections from '../components/ListSections.jsx'
+import { deviceSection } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -12,7 +14,7 @@ import AssetConnectors from '../components/AssetConnectors.jsx'
 import { Pager } from '../components/ListParts.jsx'
 import AssetManagePanel from '../components/AssetManagePanel.jsx'
 import { useKeptPage } from '../lib/listPlace.js'
-import { DEVICE_ROWS, devicePage, emptyWords, listLine, namesOf, PAGE_SIZE, tooManyLine, unknownLine } from '../lib/assetList.js'
+import { DEVICE_ROWS, emptyWords, listLine, namesOf, PAGE_SIZE, tooManyLine, unknownLine } from '../lib/assetList.js'
 import { selectionCounts } from '../lib/assetManage.js'
 import AssetDetail from '../components/AssetDetail.jsx'
 import { StatusTag } from '../components/EvidenceList.jsx'
@@ -451,8 +453,10 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
   const total = typeof d?.total === 'number' ? d.total : null
   const hasMore = d?.has_more === true
   // While the next read is on its way, the page is the one its rows are from.
-  const on = devicePage(rows, (waiting && !sameRead) || nextFailed ? held.page : page, { total, more: hasMore })
-  const visible = on.rows
+  const at = readOf((waiting && !sameRead) || nextFailed ? held.page : page)
+  const to = at * PAGE_SIZE + rows.length
+  const on = { at, from: at * PAGE_SIZE + 1, to, next: hasMore || (total != null && to < total) }
+  const visible = rows
   // An IP or MAC was searched (assetsearch.go). That search only sees devices
   // synced in the last 7 days, so the page says so, and Provider becomes
   // "Seen by": which sources reported the device.
@@ -551,7 +555,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     return () => window.removeEventListener('popstate', onPop)
   }, [onSelect])
 
-  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === page ? list.refetch() : onPage(to))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
+  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === readOf(page) ? list.refetch() : onPage(to * PAGE_SIZE / DEVICE_ROWS))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
 
   return (
     // Full width: the box holds the list and the device beside it, so the table's
@@ -635,11 +639,13 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                 </p>
               )}
                 <div className="as-asset-list">
-                  <AssetTable
+                  {(hasMore || at > 0) && <p role="status">Groups cover only the devices loaded on this page.</p>}
+                  <ListSections rows={visible} classify={deviceSection} expanded={!!(searched || type || gap)}>{batch => <AssetTable
+                    section
                     ticks={ticks}
                     onTicks={setTicks}
                     disabled={!!change}
-                    rows={visible}
+                    rows={batch}
                     // After an address search, Provider is which sources saw the device.
                     columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}
                     what="devices on this page"
@@ -648,7 +654,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                     rowKey={(r) => r.cqid}
                     onRowClick={openDevice}
                     rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)', '--color-ok': 'var(--color-ok-on-pick)' } : undefined)}
-                  />
+                  />}</ListSections>
                 </div>
               {pager}
             </>

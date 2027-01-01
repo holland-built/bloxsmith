@@ -23,3 +23,10 @@ export function serverSection({raw}) {
   const state = serverState(raw)
   return state.cls === 'text-muted' ? [2, state.word || 'Other'] : [0, 'Needs a look']
 }
+
+export function deviceSection(row) {
+  if (!row.type || /^unknown$/i.test(row.type)) return [0, 'Type unknown']
+  if (row.managed == null) return [0, 'Management status unknown']
+  if (!row.managed) return [0, 'Unmanaged']
+  return [1, row.type]
+}

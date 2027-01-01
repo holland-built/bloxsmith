@@ -11,3 +11,9 @@ test('10,000 servers appear once, problems first, old outages last', () => {
   assert.equal(groups[0].rows[0].id,9999)
   assert.equal(new Set(groups.flatMap(g => g.rows)).size,10000)
 })
+
+import { deviceSection } from './listSections.js'
+test('unknown unmanaged devices count only once', () => {
+  const groups = sections([{type:'Laptop',managed:true},{managed:false},{type:'Phone',managed:false}], deviceSection)
+  assert.deepEqual(groups.map(g=>g.label), ['Type unknown','Unmanaged','Laptop'])
+})

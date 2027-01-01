@@ -224,6 +224,7 @@ export function DataTable({
   what,
   of,
   always,
+  section = false,
   narrowed = '',
   sort,
   onSort,
@@ -271,7 +272,7 @@ export function DataTable({
 
   // 2. The page on screen.
   const [asked, setPage] = useKeptPage(what, [narrowed, activeSort?.key, activeSort?.dir].join('|'))
-  const page = pageOf(sorted, asked)
+  const page = section ? { rows: sorted } : pageOf(sorted, asked)
   const visible = page.rows
 
   // 3 + 4. Auto-hide over full sorted rows.
@@ -957,7 +958,7 @@ export function DataTable({
       <div ref={wrapperRef} className="overflow-x-hidden">
         {table}
       </div>
-      <Pager page={page} onPage={setPage} what={what} of={of ?? `${rows.length.toLocaleString('en-US')} ${what}`} always={always} />
+      {!section && <Pager page={page} onPage={setPage} what={what} of={of ?? `${rows.length.toLocaleString('en-US')} ${what}`} always={always} />}
     </div>
   )
 }
