@@ -49,3 +49,8 @@ test('only complete type counts can replace a 10,000-device list', () => {
   assert.equal(inventoryTypes([{label:'Laptop',count:null}],0),null)
   assert.equal(deviceSection({type:'Unclassified',managed:true})[0],0)
 })
+
+test('group by version leaves current outages in front', () => {
+  const rows = [{raw:{status:'active', reasons:[],version:'2'}},{raw:{status:'offline',reasons:[],version:'1'}}]
+  assert.deepEqual(sections(rows,r=>serverSection(r,'version')).map(g=>g.label),['Offline','2'])
+})

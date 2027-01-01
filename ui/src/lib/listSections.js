@@ -1,4 +1,5 @@
 import { pastSeconds } from './dates.js'
+import { serverType } from './serverRows.js'
 import { serverState } from './serverState.js'
 import { saysOffline } from './statusBucket.js'
 
@@ -14,14 +15,17 @@ export function sections(rows, classify) {
   return [...buckets.values()].sort((a,b) => a.order - b.order || (classify === deviceSection ? b.rows.length - a.rows.length : 0))
 }
 
-export function serverSection({raw}) {
+export function serverSection({ raw, type }, by) {
   if (saysOffline(raw.status)) {
     const since = pastSeconds(raw.offline_since)
     if (since && Date.now()/1000 - since > 30*86400) return [3, 'Offline more than 30 days']
     return [0, 'Offline']
   }
   const state = serverState(raw)
-  return state.cls === 'text-muted' ? [2, state.word || 'Other'] : [0, 'Needs a look']
+  if (state.cls !== 'text-muted') return [0, 'Needs a look']
+  if (by === 'version') return [2, raw.version && raw.version !== '-' ? raw.version : 'Version unknown']
+  if (by === 'type') return [2, serverType(type) || 'Type unknown']
+  return [2, state.word || 'Other']
 }
 
 export function deviceSection(row) {

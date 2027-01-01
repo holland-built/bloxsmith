@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import Select from '../components/ax/Select.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { ListPick, SortTh } from '../components/ListParts.jsx'
@@ -21,9 +22,7 @@ import { useTick } from './overview/useTick.js'
 import './ZoneList.css'
 import './ServerList.css'
 
-// THE SERVERS LIST (2026-12-23). One table in the DNS page's calm look: every
-// server, the ones with a problem first until a heading sorts it, each name a
-// link to its own page, which holds the details. It only reads.
+// Keep urgent servers first when the other groups change.
 
 const PICKS = [{ key: 'type', label: 'Type', of: (r) => r.type, word: serverType }]
 const blank = (v) => (v && v !== '-' ? v : '')
@@ -75,6 +74,12 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
       <ReadTime feed={feed} />
       <div className="zone-bar">
         <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={place.find} onChange={(e) => place.set({ find: e.target.value, open: [], more: {} })} />
+        <label>Group by <Select aria-label="Group by" value={place.group || 'state'}
+          onChange={e => place.set({ group: e.target.value, open: [], more: {} })}>
+          <option value="state">State</option>
+          {has.type && <option value="type">Type</option>}
+          <option value="version">Version</option>
+        </Select></label>
         <ListPick label="Filter by type" all="All types" rows={every} groups={PICKS} place={place} />
         <span data-server-count="">{count}{maintenance && <> · <span className="text-warn">Maintenance ON</span></>}</span>
       </div>
@@ -85,7 +90,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
         {!loading && incomplete && <p role="status" className="server-hint">{scope || 'Only part of the server list was read'}. Groups cover the servers loaded.</p>}
-        <ListSections place={place} rows={rows} classify={serverSection} expanded={!!(status || place.find || place.pick)}>{batch => <table><thead><tr>
+        <ListSections place={place} rows={rows} classify={row => serverSection(row, place.group)} expanded={rows.length <= 12 || !!(status || place.find || place.pick)}>{batch => <table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
           {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
