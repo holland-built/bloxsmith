@@ -41,3 +41,9 @@ export function auditSection(row) {
   if (row._ms == null) return [3, 'Time unknown']
   return [1, (Date.now() - row._ms > 30*86400000 ? month : day).format(row._ms)]
 }
+
+export function inventoryScope(loaded, total) {
+  const n = loaded.toLocaleString('en-US')
+  if (!Number.isSafeInteger(total) || total < loaded) return (loaded ? n + ' loaded · ' : '') + 'Total unknown'
+  return total === loaded ? '' : n + ' loaded of ' + total.toLocaleString('en-US')
+}

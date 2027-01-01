@@ -31,3 +31,12 @@ import { auditSection } from './listSections.js'
 test('denials and failures outrank dated log entries', () => {
   assert.deepEqual(sections([{event:'read'}, {event:'rbac_denied'}, {event:'update-error'}, {event:'update',_outcome:'failed'}], auditSection).map(g=>[g.label,g.rows.length]), [['Refused',1],['Failed',2],['Time unknown',1]])
 })
+
+import { inventoryScope } from './listSections.js'
+test('10,000 rows with missing or inconsistent metadata never become an account total', () => {
+  assert.equal(inventoryScope(10000, 15432), '10,000 loaded of 15,432')
+  assert.equal(inventoryScope(10000, 10000), '')
+  assert.equal(inventoryScope(10000, 5000), '10,000 loaded · Total unknown')
+  assert.equal(inventoryScope(5000, null), '5,000 loaded · Total unknown')
+  assert.equal(inventoryScope(0, null), 'Total unknown')
+})

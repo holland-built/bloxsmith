@@ -57,6 +57,10 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const hits = useMemo(() => groups.flatMap(g => g.rows), [groups])
   const partial = snapshotError || (current && (found.error || found.data?.status === 'error'))
 
+  const limited = data?._totals?.degraded || ['hosts', 'subnets'].some(k => data?._totals?.[k] > data?.[k]?.length)
+    || ['zones', 'leases', 'subnets'].some(k => data?.[k]?.length >= 5000)
+    || (current && (found.data?.truncated || found.data?.has_more))
+
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
     if (!hits[idx]) return
@@ -111,6 +115,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
           aria-activedescendant={hits[idx] ? `palette-opt-${hits[idx].id}` : undefined}
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
+        {q.trim() && limited && <p role="status" className="px-4 text-muted">Only loaded items were searched. More matches may exist.</p>}
         {partial && <p role="status" className="px-4 text-warn">Some search results couldn’t be read.</p>}
         {iqNote && <p role="status" className="px-4 py-1 text-note text-muted">{iqNote}</p>}
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">

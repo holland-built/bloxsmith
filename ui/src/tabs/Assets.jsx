@@ -1,5 +1,5 @@
 import ListSections from '../components/ListSections.jsx'
-import { deviceSection } from '../lib/listSections.js'
+import { deviceSection, inventoryScope } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -555,7 +555,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     return () => window.removeEventListener('popstate', onPop)
   }, [onSelect])
 
-  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === readOf(page) ? list.refetch() : onPage(to * PAGE_SIZE / DEVICE_ROWS))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
+  const pager = <Pager page={on} onPage={(to) => (nextFailed && to === readOf(page) ? list.refetch() : onPage(to * PAGE_SIZE / DEVICE_ROWS))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null || d?.truncated ? null : countOf(total, 'device')} busy={list.loading} />
 
   return (
     // Full width: the box holds the list and the device beside it, so the table's
@@ -639,7 +639,9 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                 </p>
               )}
                 <div className="as-asset-list">
-                  {(hasMore || at > 0) && <p role="status">Groups cover only the devices loaded on this page.</p>}
+                  {(hasMore || at > 0 || total !== rows.length || d.truncated) && <p role="status">
+                    {inventoryScope(rows.length, d.truncated ? null : total)} Groups cover only the devices loaded on this page.
+                  </p>}
                   <ListSections rows={visible} classify={deviceSection} expanded={!!(searched || type || gap)}>{batch => <AssetTable
                     section
                     ticks={ticks}

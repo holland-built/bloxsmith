@@ -9,7 +9,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
 import ListSections from '../components/ListSections.jsx'
-import { serverSection } from '../lib/listSections.js'
+import { inventoryScope, serverSection } from '../lib/listSections.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
 import { saysOffline } from '../lib/statusBucket.js'
@@ -64,9 +64,12 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
   const has = { offline: every.some((r) => saysOffline(r.raw.status)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
-  const n = model.total ?? model.rows.length
+  const n = Math.max(model.total ?? 0, every.length)
+  const scope = inventoryScope(every.length, model.total)
+  const incomplete = !!scope || model.truncated || model.status === 'partial'
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
-    : serverCounts(rows, { total: n, more: model.truncated })
+    : !every.length && incomplete ? 'Server count unknown'
+    : serverCounts(rows, { total: n, more: incomplete && n === every.length })
   return (
     <div className="quick-zones quick-servers" data-server-list="" data-panel-id={panelId}>
       <ReadTime feed={feed} />
@@ -75,13 +78,13 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         <ListPick label="Filter by type" all="All types" rows={every} groups={PICKS} place={place} />
         <span data-server-count="">{count}{maintenance && <> · <span className="text-warn">Maintenance ON</span></>}</span>
       </div>
-      {status && !loading && <p role="status" data-landing-filter="" className="list-status">{statusLine(status, asked.length, { failed, short: model.truncated || n > every.length })}
+      {status && !loading && <p role="status" data-landing-filter="" className="list-status">{statusLine(status, asked.length, { failed, short: incomplete })}
         <button type="button" onClick={() => { window.location.hash = 'infra' }}>Clear filter</button></p>}
       {held.old && !failed && !loading && <p role="status" data-list-old="" className="list-status">{staleText({ error: true, data: held.value, readAtRef: { current: held.at } })}. <button type="button" onClick={feed.refetch}>Try again</button></p>}
       {failed ? <p role="alert" className="server-hint">Couldn&apos;t read servers. {plainReason(triage.error || model.reason)} {!isNoPermission(triage.error) && <button type="button" onClick={triage.refetch}>Try again</button>}</p> : <>
         {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
-        {model.truncated && <p className="server-hint">Infoblox sent only the first {model.rows.length.toLocaleString()} servers.</p>}
+        {!loading && incomplete && <p role="status" className="server-hint">{scope || 'Only part of the server list was read'}. Groups cover the servers loaded.</p>}
         <ListSections rows={rows} classify={serverSection} expanded={!!(status || place.find || place.pick)}>{batch => <table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
           {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
@@ -101,7 +104,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
             </tr>
           })}</tbody>
         </table>}</ListSections>
-        {!loading && !rows.length && <p>{every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
+        {!loading && !rows.length && <p>{incomplete ? 'No match in the servers read.' : every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
         <ViaLine via={via} />
       </>}
     </div>
