@@ -41,3 +41,15 @@
 .chg-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px }
 .chg-facts > div { display: block; padding: 0; border: 0 }
 .chg-facts dd { text-align: start; font-weight: 500; margin-top: 2px; color: var(--color-txt) }
+.chg-table tr.list-band > th { background:var(--color-card); font-size:var(--text-body) }
+.chg-table .list-band h2 { font:inherit; margin:0 }
+@media(max-width:760px) {
+  .chg-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .chg-table, .chg-table tbody, .chg-table tr:not(.sr-only), .chg-table tr:not(.sr-only) > :is(td,th) { display:block; width:100%; height:auto; text-align:left; overflow-wrap:anywhere }
+  .chg-table tr.chg-row { padding:10px 14px; border-top:1px solid var(--color-card-border) }
+  .chg-table tbody tr.chg-row :is(td,th) { border:0; padding:1px 0; white-space:normal }
+  .chg-table tr.list-band:not(.sr-only) { display:flex; flex-wrap:wrap; align-items:center; padding:6px 12px; border-top:1px solid var(--color-card-border) }
+  .chg-table tr.list-band:not(.sr-only) > th { width:auto; padding:1px; border:0 }
+  .chg-table tr.list-band > .band-count { margin-left:auto }
+  .chg-table tr.list-band > th:last-child { flex-basis:100% }
+}

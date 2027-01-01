@@ -54,7 +54,7 @@ test('11: a server page lights Servers and links back to the server list filtere
   await page.locator('[data-item-back]').click();
   await expect(page).toHaveURL(/#infra\?find=nios-x-dal-2$/);
   await expect(page.getByLabel('Filter servers')).toHaveValue('nios-x-dal-2');
-  await expect(page.locator('[data-server-list] tbody tr')).toHaveCount(1);
+  await expect(page.locator('[data-server-list] tbody tr[data-server-row]')).toHaveCount(1);
 });
 
 // ---- Security, Requests ----

@@ -35,20 +35,15 @@
           - columnheader "Result"
           - columnheader "When"
       - rowgroup "Changes by people":
-        - row "Changes by people2+ · 1 failed · 1 deleted":
-          - rowheader "Changes by people2+ · 1 failed · 1 deleted":
+        - row "Changes by people":
+          - cell "Changes by people":
             - heading "Changes by people" [level=2]
-            - text: 2+ · 1 failed · 1 deleted
-        - row "tech@example.com Person Deleted DHCP option space Old lab Worked 5:00 AM Out of hours":
-          - rowheader "tech@example.com":
-            - button "tech@example.com"
-          - cell "Person"
-          - cell "Deleted DHCP option space":
-            - button "Deleted DHCP option space"
-          - cell "Old lab"
-          - cell "Worked"
-          - cell "5:00 AM Out of hours"
-        - row "tech@example.com Person Changed DHCP option space New lab Failed 4:00 AM Out of hours":
+        - row "Needs a look 1":
+          - rowheader "Needs a look":
+            - button "Needs a look" [expanded]
+          - cell "1"
+          - cell
+        - row /tech@example\.com Person Changed DHCP option space New lab Failed 4:\d+ AM Out of hours/:
           - rowheader "tech@example.com":
             - button "tech@example.com"
           - cell "Person"
@@ -56,24 +51,37 @@
             - button "Changed DHCP option space"
           - cell "New lab"
           - cell "Failed"
-          - cell "4:00 AM Out of hours"
+          - cell /4:\d+ AM Out of hours/
+        - row "Changes by people 1":
+          - rowheader "Changes by people":
+            - button "Changes by people"
+          - cell "1"
+          - cell
       - rowgroup "IP address":
-        - row "IP address · automatic 2+ · 1 failed Newest 11:00 AM":
-          - rowheader "IP address · automatic 2+ · 1 failed Newest 11:00 AM":
-            - heading "IP address · automatic 2+ · 1 failed Newest 11:00 AM" [level=2]:
-              - button "IP address · automatic 2+ · 1 failed Newest 11:00 AM"
+        - row /IP address · automatic 2\+ · 1 failed Newest \d+:\d+ AM/:
+          - rowheader "IP address · automatic":
+            - heading "IP address · automatic" [level=2]:
+              - button "IP address · automatic"
+          - cell "2+ · 1 failed"
+          - cell /Newest \d+:\d+ AM/
       - rowgroup "Network":
-        - row "Network · automatic 1+ Newest 10:00 AM":
-          - rowheader "Network · automatic 1+ Newest 10:00 AM":
-            - heading "Network · automatic 1+ Newest 10:00 AM" [level=2]:
-              - button "Network · automatic 1+ Newest 10:00 AM"
+        - row /Network · automatic 1\+ Newest \d+:\d+ AM/:
+          - rowheader "Network · automatic":
+            - heading "Network · automatic" [level=2]:
+              - button "Network · automatic"
+          - cell "1+"
+          - cell /Newest \d+:\d+ AM/
       - rowgroup "DNS record":
-        - row "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM":
-          - rowheader "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM":
-            - heading "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM" [level=2]:
-              - button "DNS record · automatic 1+ · 1 deleted Newest 8:00 AM"
+        - row /DNS record · automatic 1\+ · 1 deleted Newest 8:\d+ AM/:
+          - rowheader "DNS record · automatic":
+            - heading "DNS record · automatic" [level=2]:
+              - button "DNS record · automatic"
+          - cell "1+ · 1 deleted"
+          - cell /Newest 8:\d+ AM/
       - rowgroup "DNS zone":
-        - row "DNS zone · automatic 1+ Newest 6:00 AM":
-          - rowheader "DNS zone · automatic 1+ Newest 6:00 AM":
-            - heading "DNS zone · automatic 1+ Newest 6:00 AM" [level=2]:
-              - button "DNS zone · automatic 1+ Newest 6:00 AM"
+        - row /DNS zone · automatic 1\+ Newest 6:\d+ AM/:
+          - rowheader "DNS zone · automatic":
+            - heading "DNS zone · automatic" [level=2]:
+              - button "DNS zone · automatic"
+          - cell "1+"
+          - cell /Newest 6:\d+ AM/

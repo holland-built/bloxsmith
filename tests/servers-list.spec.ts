@@ -6,7 +6,7 @@ import type { Page, Route } from '@playwright/test';
 // each name a link to the server's own page, which holds the details.
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const list = (page: Page) => page.locator('[data-server-list]');
-const rows = (page: Page) => list(page).locator('tbody tr');
+const rows = (page: Page) => list(page).locator('[data-server-row]');
 const SERVICES = [{ name: 'DNS', availability: 'ok', not_running: [
   { name: 'DNS', state: 'stopped', host: 'bloxone-sj-01', ip: '10.20.4.20' },
 ] }];
@@ -55,16 +55,17 @@ test.describe('list', () => {
     await expect(list(page)).not.toContainText('Infoblox listed no servers.');
   });
 
-  test('a long list is pages of 12, and Next reaches the last server', async ({ page }) => {
+  test('one header and an open problem group reach all servers', async ({ page }) => {
     const base = HOST_TRIAGE.rows[0];
     const hosts = Array.from({ length: 30 }, (_, i) => ({ ...base, id: `infra/host/long-${i}`, name: `long-host-${String(i).padStart(3, '0')}` }));
     await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: hosts.length, rows: hosts }));
     await page.goto('/#infra');
-    await expect(rows(page)).toHaveCount(12);
-    await expect(list(page)).toContainText('1 to 12 of 30 servers');
-    await expect(list(page).locator('[data-server-count]')).toHaveText('30 servers · 30 offline');
-    for (let i = 0; i < 2; i++) await list(page).getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(rows(page)).toHaveCount(6);
+    await expect(list(page).locator('thead')).toHaveCount(1)
+    await expect(list(page).getByRole('button',{name:/Needs a look/})).toHaveAttribute('aria-expanded','true')
+    await expect(list(page).locator('[data-server-count]')).toHaveText('30 servers · 30 offline')
+    while (await rows(page).count() < 30) await list(page).getByRole('button',{name:/Show .* more/}).click()
+    await expect(rows(page)).toHaveCount(30)
+    expect(new Set(await rows(page).evaluateAll(rs=>rs.map(r=>r.getAttribute('data-server-row')))).size).toBe(30)
     await expect(rows(page).last()).toContainText('long-host-029');
   });
 });

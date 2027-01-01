@@ -1,7 +1,6 @@
 import { pickOption } from './pick-option';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { allPages } from './pager';
 import { installBaselineWorld } from './page-fixtures';
 
 // The overnight update writes an entry every night, and most of them say only
@@ -16,7 +15,7 @@ const OLDER = [night(0, 'no-update', 'v3.70.1'), night(1, 'no-update', 'v3.70.2'
 const NEWEST = [night(2, 'no-update', 'v3.80.0'), night(3, 'failed', 'v3.80.0', 'v3.81.0'), night(4, 'no-update', 'v3.80.0')];
 
 const card = (page: Page) => page.locator('[data-panel-id="audit-log"]');
-const rows = (page: Page) => card(page).locator('tbody tr');
+const rows = (page: Page) => card(page).locator('tbody tr:has(td):not([data-group-more])');
 const line = (page: Page, n: number) => card(page).getByRole('button', { name: `${n} nightly checks, nothing new` });
 
 async function open(page: Page, entries: object[], paged = false) {
@@ -91,13 +90,15 @@ test('older checks join the same line, and a filter by their version finds them'
   await expect(rows(page)).toHaveCount(5);
 });
 
-// The table draws 12 rows. Opening the line must not lose other entries.
+// Opening the nightly summary keeps the failure at the top.
 test('opening a long line keeps the other entries on the page', async ({ page }) => {
   const many = Array.from({ length: 60 }, (_, i) => night(i + 1, 'no-update', 'v3.80.0'));
   await open(page, [night(0, 'failed', 'v3.79.0', 'v3.80.0'), ...many]);
   await line(page, 60).click();
-  expect(await allPages(card(page), rows(page))).toHaveLength(62);
-  await expect(rows(page).last()).toContainText('failed');
+  while (await rows(page).count() < 62) await card(page).getByRole('button',{name:/Show .* more/}).click()
+  await expect(rows(page)).toHaveCount(62)
+  await expect(rows(page).first()).toContainText('failed')
+  await expect(rows(page).filter({hasText:'no-update'})).toHaveCount(60)
 });
 
 for (const [w, h] of [[1440, 900]]) {

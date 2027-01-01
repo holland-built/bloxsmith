@@ -406,7 +406,7 @@ for (const width of [1440, 1000]) {
     const wide = devices().map((d) => ({ ...d, name: `${d.name}.a-very-long-name.branch.example.com`, provider: 'A long provider name, Another provider' }));
     await world(page, { rows: wide });
     await open(page);
-    await list(page).locator('tbody tr').first().locator('td').nth(1).click();
+    await list(page).locator('tbody tr:has(> td:not([colspan]))').first().locator('td').nth(1).click();
     await expect(detail(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     if (width === 390) return;
@@ -592,7 +592,7 @@ for (const selected of [false, true]) {
           if (!selected) await row(page, 'baseline-host-a').click();
           else {
             await tick(page, 'desk-phone-2').check();
-            await list(page).locator('tbody tr').first().locator('td').nth(1).click();
+            await list(page).locator('tbody tr:has(> td:not([colspan]))').first().locator('td').nth(1).click();
           }
           await expect(detail(page)).toContainText('Model of cq/edge-1');
           await measure('device');

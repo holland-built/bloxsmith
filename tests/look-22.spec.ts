@@ -22,7 +22,7 @@ const SERVICES = [{ name: 'DNS', status: 'crit', statusLabel: 'critical', meta: 
 const METRICS = { availability: 'ok', metrics: [{ host: 'h6', host_name: 'lon-a', metric_name: 'host_cpu', avg_value: 94 }] };
 
 const panel = (page: Page) => page.locator('[data-server-list]');
-const rows = (page: Page) => panel(page).locator('tbody tr');
+const rows = (page: Page) => panel(page).locator('tbody tr[data-server-row]');
 const names = (page: Page) => rows(page).locator('td:first-child');
 const state = (page: Page, name: string) => panel(page).locator(`tr[data-server-row="${name}"] td:nth-child(2)`);
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -69,7 +69,7 @@ test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([
     test('1 2: trouble first, each state in its own word', async ({ page }) => {
       await install(page);
       await open(page);
-      await expect(names(page)).toHaveText(['dal-a', 'dal-b', 'new-a', 'aus-a', 'lon-a', 'syd-a', 'den-a']);
+      await expect(names(page)).toHaveText(['dal-a', 'dal-b', 'aus-a', 'lon-a', 'syd-a', 'new-a', 'den-a']);
       const said = { 'dal-a': 'Offline', 'dal-b': 'Offline', 'new-a': 'Waiting to be set up', 'aus-a': 'Review', 'lon-a': 'Active · CPU 94%', 'syd-a': 'Unknown', 'den-a': 'Active' } as const;
       for (const [name, word] of Object.entries(said)) await expect(state(page, name)).toHaveText(word);
       await expect(panel(page).locator('[data-server-count]')).toHaveText('7 servers · 2 offline · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning');
@@ -245,7 +245,7 @@ test('K: the one server list searches, filters by type, sorts by every heading a
   // An IP address opens what is known about it.
   await expect(rows(page).first().getByRole('link', { name: '10.30.0.5' })).toHaveAttribute('href', /kind=address&q=10\.30\.0\.5/);
   const head = (name: string) => panel(page).getByRole('columnheader', { name, exact: true });
-  for (const [name, one, two] of [['State', /^dal-a$/, /^den-a$/], ['Server', /^aus-a$/, /^syd-a$/], ['Site', /^aus-a$/, /^syd-a$/], ['IP', /^dal-a$/, /^den-a$/], ['Type', /^(dal-a|aus-a|syd-a|den-a)$/, /^(dal-b|new-a|lon-a)$/]] as const) {
+  for (const [name, one, two] of [['State', /^dal-a$/, /^syd-a$/], ['Server', /^aus-a$/, /^syd-a$/], ['Site', /^aus-a$/, /^syd-a$/], ['IP', /^dal-a$/, /^lon-a$/], ['Type', /^(dal-a|aus-a|syd-a)$/, /^(dal-b|lon-a)$/]] as const) {
     await head(name).getByRole('button').click();
     await expect(names(page).first(), name).toHaveText(one);
     await head(name).getByRole('button').click();

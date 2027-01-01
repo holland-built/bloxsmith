@@ -199,6 +199,7 @@ export function chainRows(entries) {
       event,
       detail,
       // A nightly update check that found nothing to install (go/autoupdate.go).
+      ...(e?.detail?.outcome && { _outcome: e.detail.outcome }),
       _nothingNew: event === 'auto-update-result' && e?.detail?.outcome === 'no-update',
       // The record as written, for the cell's title, when the words differ.
       ...(record !== detail ? { _record: record } : {}),

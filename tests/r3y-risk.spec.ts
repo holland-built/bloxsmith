@@ -19,6 +19,7 @@ test('R3-C1: the Changes list flows with the page, so the deleted record is reac
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#changes');
   const feed = page.getByRole('table', { name: 'All changes, by kind of item' });
+  await feed.getByRole('button', { name: 'Changes by people', exact: true }).click();
   const deleted = feed.locator('[data-flag="deleted"]');
   await expect(deleted).toHaveCount(1);
   // No box of its own that scrolls up and down and hides rows below its edge.
@@ -75,7 +76,8 @@ test('C8: Audit Detail says what happened without internal ids or version tags',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#audit');
   const log = panel(page, 'audit-log');
-  await expect(log.getByRole('row')).toHaveCount(6);
+  await log.getByRole('button', { name: /^Jan 1,/ }).click();
+  await expect(log.locator('thead tr, tbody tr:has(> td)')).toHaveCount(6);
   const text = await log.locator('tbody').innerText();
   for (const raw of ['dns/record/', 'ipam/address_block', 'Prefix length', 'v0.0.0', 'From version']) expect(text, raw).not.toContain(raw);
   await expect(log).toContainText('Network: 10.10.0.0/24');
@@ -92,7 +94,7 @@ test('Codex review of r3y round 2: clicking Time after another column starts new
   await log.locator('thead').getByRole('button', { name: /^Time/ }).click();
   await expect(time).toHaveAttribute('aria-sort', 'descending');
   // The newest entry (the failed DNS record delete, 1 hour ago) leads.
-  await expect(log.locator('tbody tr').first()).toContainText("Couldn't delete a DNS record");
+  await expect(log.locator('tbody tr:has(> td)').first()).toContainText("Couldn't delete a DNS record");
 });
 
 test('Final check: the hour chart legend says what its extra entry counts', async ({ page }) => {

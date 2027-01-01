@@ -871,3 +871,13 @@ test('what was deleted or failed is on the first page of a long group, and every
   assert.deepEqual(led.slice(12, 14).map((r) => r.id), [10, 11])
   assert.equal(new Set(led).size, 200)
 })
+
+test('repeated changes group by actor, action and resource with failures first', async () => {
+  const { peopleGroups } = await import('./changes.js')
+  const rows = Array.from({ length:10000 }, (_,i) => ({
+    user: i === 2 ? 'second' : 'first', action:'update', resource:'record', result: i === 2 ? 'failed' : 'success',
+  }))
+  const groups = peopleGroups(rows)
+  assert.deepEqual(groups.map(g => g.rows.length), [1,9999])
+  assert.equal(new Set(groups.flatMap(g => g.rows)).size,rows.length)
+})

@@ -578,3 +578,25 @@ export function reachesMidnight(page, { sinceMs, midnightMs, readMs = midnightMs
   const oldest = validTime(page?.oldest) ? page.oldest : page?.rows?.at?.(-1)?.ts
   return unbroken(page) && Date.parse(oldest) < midnightMs
 }
+
+// Keep time order within each priority, even when a search narrows the feed.
+export function changeOrder(rows) {
+  const failed = [], deleted = [], rest = []
+  for (const row of rows) {
+    const bucket = isFailure(row) ? failed : isDeletion(row) ? deleted : rest
+    bucket.push(row)
+  }
+  return [...failed, ...deleted, ...rest]
+}
+
+export function peopleGroups(rows) {
+  const groups = new Map()
+  for (const row of changeOrder(rows)) {
+    const key = JSON.stringify([row.user, row.action, row.resource])
+    if (!groups.has(key)) groups.set(key, { key, rows: [], failures: 0 })
+    const group = groups.get(key)
+    group.rows.push(row)
+    if (isFailure(row)) group.failures++
+  }
+  return [...groups.values()]
+}

@@ -1,3 +1,4 @@
+import { GroupRows } from './GroupedList.jsx'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useFontsLoaded } from '../lib/fonts.js'
 import { useThemeColors } from '../lib/theme.jsx'
@@ -224,6 +225,7 @@ export function DataTable({
   what,
   of,
   always,
+  section = false, classify, expanded, layout,
   narrowed = '',
   sort,
   onSort,
@@ -271,7 +273,7 @@ export function DataTable({
 
   // 2. The page on screen.
   const [asked, setPage] = useKeptPage(what, [narrowed, activeSort?.key, activeSort?.dir].join('|'))
-  const page = pageOf(sorted, asked)
+  const page = section ? { rows: sorted } : pageOf(sorted, asked)
   const visible = page.rows
 
   // 3 + 4. Auto-hide over full sorted rows.
@@ -348,7 +350,7 @@ export function DataTable({
     // measuring. Empty on the very first pass (nothing painted yet), which is
     // fine: the row set that triggers this effect paints on the next commit and
     // re-measures then.
-    const bodyRows = wrapper.querySelectorAll('tbody tr')
+    const bodyRows = wrapper.querySelectorAll('tbody tr:not(.list-band, [data-group-more])')
 
     // The intrinsic width of a `render` column, taken by LAYING THE CELLS OUT
     // rather than by reconstructing a number from their text.
@@ -780,7 +782,7 @@ export function DataTable({
     ) : null
 
   const table = (
-    <table role={roles.table} className={`w-full ${tableLayoutClass} border-collapse text-copy${phone ? ' dt-stack' : ''}`}>
+    <table role={roles.table} className={`${classify ? "grouped-data " : ""}w-full ${tableLayoutClass} border-collapse text-copy${phone ? ' dt-stack' : ''}`}>
       <thead role={roles.group} className={phone ? 'sr-only' : undefined}>
         <tr role={roles.row}>
           {cols.map((c) => {
@@ -823,7 +825,7 @@ export function DataTable({
         </tr>
       </thead>
       <tbody role={roles.group}>
-        {visible.map((r, i) => {
+        <GroupRows layout={layout} wideFirst={!!onRowClick} rows={visible} classify={classify} expanded={expanded} columns={cols.length}>{(r, i) => {
           // The heading is the name the row's button says (rowName), so a
           // rowLabel wins: the column showing those words, or nameCol's pick.
           const name = phone ? rowName(r, cols) : null
@@ -924,7 +926,7 @@ export function DataTable({
             })}
           </tr>
           )
-        })}
+        }}</GroupRows>
       </tbody>
     </table>
   )
@@ -957,7 +959,7 @@ export function DataTable({
       <div ref={wrapperRef} className="overflow-x-hidden">
         {table}
       </div>
-      <Pager page={page} onPage={setPage} what={what} of={of ?? `${rows.length.toLocaleString('en-US')} ${what}`} always={always} />
+      {!section && <Pager page={page} onPage={setPage} what={what} of={of ?? `${rows.length.toLocaleString('en-US')} ${what}`} always={always} />}
     </div>
   )
 }

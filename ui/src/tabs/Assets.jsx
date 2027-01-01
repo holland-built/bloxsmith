@@ -1,3 +1,4 @@
+import { deviceSection, deviceTotal, inventoryTypes } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -114,6 +115,9 @@ export default function Assets() {
   }
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
   const [selected, setSelected] = useState(null)
+  const filters = useApi('/api/csp/asset-filters', { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const byType = !hp.managed && !type && !gap && !q && !filters.loading && !filters.error &&
+    inventoryTypes(filters.data?.types, deviceTotal(filters.data))
   const managed = ['true', 'false', 'all'].includes(hp.managed) ? hp.managed : gap ? 'all' : 'true'
 
   // A page is DEVICE_ROWS devices. The server is asked for PAGE_SIZE at a time, so most pages ask nothing.
@@ -154,7 +158,6 @@ export default function Assets() {
   // parallelised below its own latency. The remaining gap is a wait, not a
   // fault, and a wait should be waited for rather than reported as a failure.
   const list = useApi(url, { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const filters = useApi('/api/csp/asset-filters', { coldMs: SLOW_COLD_TIMEOUT_MS })
   // Switching tabs must not repeat either slow read.
   const coverage = useApi('/api/csp/asset-coverage', { coldMs: SLOW_COLD_TIMEOUT_MS })
   const connections = useApi('/api/csp/asset-connectors', { coldMs: SLOW_COLD_TIMEOUT_MS })
@@ -194,6 +197,8 @@ export default function Assets() {
       )}
       headline={headlineWords(filters, type)}
       list={list}
+      byType={byType}
+      typesFailed={failedRead(filters)}
       managed={managed}
       onManaged={(value) => setHashParams('assets', { ...hp, managed: value })}
       onShowAll={() => { setInput(''); setQ(''); setHashParams('assets', { managed: 'all' }) }}
@@ -390,7 +395,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 const SEPARATE = 'The two numbers come from separate reads and can differ for a while.'
 const managedTag = (managed) => (managed === true ? { word: 'Managed', tone: 'ok' } : managed === false ? { word: 'Unmanaged', tone: 'warn' } : null)
 
-function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, headline, historyIP }) {
+function AssetList({ list, byType, typesFailed, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, headline, historyIP }) {
   const [ticks, setTicks] = useState(new Map())
   const [change, setChange] = useState(null)
   const ticked = [...ticks.values()]
@@ -448,11 +453,15 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
   const d = good ?? (waiting || sameList ? held.data : list.data)
   const unavailable = failed && !sameList
   const rows = d?.rows ?? []
-  const total = typeof d?.total === 'number' ? d.total : null
+  const total = deviceTotal(d)
+  const partial = d?.truncated || d?.availability === 'partial'
   const hasMore = d?.has_more === true
   // While the next read is on its way, the page is the one its rows are from.
   const on = devicePage(rows, (waiting && !sameRead) || nextFailed ? held.page : page, { total, more: hasMore })
-  const visible = on.rows
+  // If the type totals do not reconcile, never invent account-wide counts.
+  // Group only this read and keep the management table's selection controls.
+  const localGroups = managed === 'true' && !byType && !searched && !type && !gap && rows.length > DEVICE_ROWS && !hasMore && total === rows.length && page === 0
+  const visible = localGroups ? rows : on.rows
   // An IP or MAC was searched (assetsearch.go). That search only sees devices
   // synced in the last 7 days, so the page says so, and Provider becomes
   // "Seen by": which sources reported the device.
@@ -551,6 +560,23 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     return () => window.removeEventListener('popstate', onPop)
   }, [onSelect])
 
+  const table = batch => <AssetTable
+    classify={localGroups || byType ? deviceSection : undefined}
+    expanded={managed === 'all' || visible.length <= 3 || visible.every(r => deviceSection(r)[0] !== 0)}
+    section={localGroups}
+    ticks={ticks}
+    onTicks={setTicks}
+    disabled={!!change}
+    rows={batch}
+    // After an address search, Provider is which sources saw the device.
+    columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}
+    what="devices on this page"
+    sort={sort}
+    onSort={handleSort}
+    rowKey={(r) => r.cqid}
+    onRowClick={openDevice}
+    rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)', '--color-ok': 'var(--color-ok-on-pick)' } : undefined)}
+  />
   const pager = <Pager page={on} onPage={(to) => (nextFailed && to === page ? list.refetch() : onPage(to))} what="devices" error={nextFailed && `Couldn't load more: ${reasonOf(list) || 'the read failed'}`} of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
 
   return (
@@ -573,11 +599,12 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
               <div ref={switchRef} className="as-managed-switch" role="group" aria-label="Managed devices filter">
                 {[['true', 'Managed', 'managed'], ['false', 'Unmanaged', 'unmanaged'], ['all', 'All', 'all']].map(([value, label, key]) => (
                   <button key={value} type="button" aria-pressed={managed === value} disabled={!!change} onClick={() => onManaged(value)}>
-                    {label} {typeof d?.counts?.[key] === 'number' ? d.counts[key].toLocaleString() : '—'}
+                    {label} {!partial && !unavailable && typeof d?.counts?.[key] === 'number' ? d.counts[key].toLocaleString() : '—'}
                   </button>
                 ))}
               </div>
             {headline && <p className="ev-summary" data-asset-headline="">{headline}</p>}
+            {typesFailed && <p role="status" className="ev-summary">Couldn’t read device type counts.</p>}
             {!byAddress && <p className="ev-summary" data-asset-line="">
               {listLine({ managed, type, gap, searched, sort })}
               {(type || gap) && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => { heading.current?.focus({ preventScroll: true }); if (widest) onManaged('true'); else onShowAll() }}>{widest ? 'Show managed devices' : 'Show all devices'}</button></>}
@@ -615,6 +642,8 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
             // The whole reason this branch is separate from the one below: a feed
             // that could not be read must never render as a tenant with no assets.
             <div className="ev-pad"><FeedUnavailable reason={reasonOf(list)} label="Couldn't load Devices" onRetry={() => list.refetch()} /></div>
+          ) : partial && !rows.length ? (
+            <p role="status">Only part of the device list was read. The number of matches is unknown.</p>
           ) : rows.length === 0 && page > 0 ? (
             // The pager stays, so Previous is still there to press.
             <>
@@ -635,22 +664,10 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                 </p>
               )}
                 <div className="as-asset-list">
-                  <AssetTable
-                    ticks={ticks}
-                    onTicks={setTicks}
-                    disabled={!!change}
-                    rows={visible}
-                    // After an address search, Provider is which sources saw the device.
-                    columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}
-                    what="devices on this page"
-                    sort={sort}
-                    onSort={handleSort}
-                    rowKey={(r) => r.cqid}
-                    onRowClick={openDevice}
-                    rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)', '--color-ok': 'var(--color-ok-on-pick)' } : undefined)}
-                  />
+                  {byType && <p className="ev-summary">{countOf(visible.length, 'device')} on this page</p>}
+                  <div className="grouped-table">{table(visible)}</div>
                 </div>
-              {pager}
+              {!localGroups && pager}
             </>
           )}
           </div>

@@ -1,3 +1,4 @@
+import { useGroupLayout } from '../../lib/useGroupLayout.js'
 import { useSyncExternalStore } from 'react'
 import { DataTable } from '../DataTable.jsx'
 import AssetCheckbox from './AssetCheckbox.jsx'
@@ -15,7 +16,9 @@ const subscribe = callback => {
 // Only its selection controls use Astryx, through the lazy wrapper above.
 export default function AssetTable({ rows, columns, ticks, onTicks, disabled, ...props }) {
   const phone = useSyncExternalStore(subscribe, () => window.matchMedia(phoneQuery).matches, () => false)
-  const eligible = rows.filter(row => row.managed != null || ticks.has(row.cqid))
+  const layout = useGroupLayout(rows, props.classify, props.expanded)
+  const shown = layout ? layout.flatMap(g => g.visible) : rows
+  const eligible = shown.filter(row => row.managed != null || ticks.has(row.cqid))
   const selected = eligible.filter(row => ticks.has(row.cqid)).length
   const all = <AssetCheckbox label="Select all shown"
     checked={selected && selected === eligible.length ? true : selected ? 'indeterminate' : false}
@@ -45,6 +48,6 @@ export default function AssetTable({ rows, columns, ticks, onTicks, disabled, ..
       {/* Tapping the words ticks the box too; the box keeps its own accessible name. */}
       <span aria-hidden="true" onClick={event => event.currentTarget.parentElement.querySelector('input[type="checkbox"]')?.click()}>Select all shown</span>
     </div>}
-    <DataTable {...props} rows={rows} columns={[selection, ...columns]} />
+    <DataTable {...props} layout={layout} rows={rows} columns={[selection, ...columns]} />
   </div>
 }

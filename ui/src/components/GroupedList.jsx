@@ -1,3 +1,4 @@
+import { useGroupLayout } from '../lib/useGroupLayout.js'
 // Give useListPlace options grouped:true. Pass sorted rows (unique string id),
 // found (the filtered subset), and choices [{key,label,plural,of(row),name?(row),
 // child?, compare?, first?, limit?, groupDetail?}]. needs(row) marks urgent rows, quiet(row) returns a fold label.
@@ -168,4 +169,32 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
       </div></aside>}
     </div>
   </div>
+}
+
+// Tables with their own columns keep one sortable header. This body shares
+// the same disclosure, count and incremental reveal across the columns.
+export function GroupRows({ rows, classify, expanded, place, columns, children, wideFirst, layout }) {
+  const own = useGroupLayout(rows, layout ? null : classify, expanded, place)
+  const groups = layout || own
+  if (!groups) return rows.map(children)
+  return groups.map(g => <Fragment key={g.key}>
+    {!g.summary && <GroupHeading wideFirst={wideFirst} columns={columns} label={g.label} count={g.rows.length}
+      urgent={!g.order} shown={g.shown} toggle={g.toggle} />}
+    {g.visible.map(children)}
+    {g.shown && g.visible.length < g.rows.length && <tr data-group-more=""><td colSpan={columns}>
+      <button type="button" className="text-link" onClick={g.more}>
+        Show {Math.min(25, g.rows.length - g.visible.length)} more
+      </button>
+    </td></tr>}
+  </Fragment>)
+}
+
+export function GroupHeading({label, count, columns, shown, toggle, urgent, note, wideFirst, disabled}) {
+  return <tr className={urgent ? 'list-band urgent' : 'list-band'}>
+    <th scope="rowgroup" colSpan={wideFirst ? 2 : 1}><button disabled={disabled} type="button" className="section-toggle" aria-expanded={shown} onClick={toggle}>
+      <span aria-hidden="true">{shown ? '▾' : '▸'}</span> {label}
+    </button></th>
+    <th role="cell" className="band-count">{count.toLocaleString('en-US')}</th>
+    {columns > (wideFirst ? 3 : 2) && <th role="cell" colSpan={columns-(wideFirst ? 3 : 2)}>{note}</th>}
+  </tr>
 }

@@ -17,7 +17,7 @@ const NAMES = new Set(['Axur', 'DNS', 'IP', 'Infoblox', 'Portal', 'Bloxsmith', '
 async function titleCaseHeadings(page: Page) {
   const texts = await page.locator('main h2').evaluateAll((els) => els.map((el) => {
     const text = (el as HTMLElement).innerText.trim();
-    return el.querySelector('.chg-group') ? text.replace(/^[▸▾]\s*/, '').split(' · ')[0] : text;
+    return el.querySelector('.chg-group, .section-toggle') ? text.replace(/^[▸▾]\s*/, '').split(' · ')[0] : text;
   }));
   return texts.filter((t) => t.split(/\s+/).slice(1).some((w) => /^[A-Z]/.test(w) && !NAMES.has(w)));
 }

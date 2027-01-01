@@ -85,6 +85,8 @@ test('1. a change with no recorded result is not called failed', async ({ page }
   const rows = [{ ...base, id: 'u1', result: 'unknown' }, { ...base, id: 'b1', result: '' }, { ...base, id: 'f1', result: 'failure' }];
   await page.route('**/api/csp-audit*', (r) => json(r, { count: 3, rows, status: 'ok', truncated: false }));
   await page.goto('/#changes');
+  // Only failures start open. Inspect the remaining outcomes in the people group.
+  await page.locator('[data-changes-people-list]').getByRole('button', { name: 'Changes by people', exact: true }).click();
   await expect(page.locator('[data-flag="no-result"]')).toHaveCount(2);
   await expect(page.locator('[data-flag="no-result"]')).toHaveText(['Unknown', 'Not reported']);
   await expect(page.locator('[data-flag="failed"]')).toHaveCount(1);

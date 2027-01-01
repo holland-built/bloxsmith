@@ -40,3 +40,16 @@
   .group-list .group-bar :is(input, select, button, a), .group-list th button, .group-list p a, .group-list p button,
   .group-list .group-body .group-details :is(a, button), .group-list tfoot td :is(a, button) { display:inline-flex; align-items:center; min-height:44px }
 }
+.grouped-table { overflow:auto; border:1px solid var(--color-card-border); border-radius:12px; background:var(--color-card) }
+table tr.list-band > th, table tr[data-group-more] > td {
+  background:var(--color-card); border-top:1px solid var(--color-card-border); padding:8px 14px;
+  text-align:left; font-size:var(--text-body); font-weight:600; color:var(--color-txt); line-height:24px
+}
+table tr.list-band.urgent > th { color:var(--color-warn, #b45309) }
+table tr.list-band button { font:inherit; text-align:left; cursor:pointer; color:inherit }
+.list-band .section-toggle > span { display:inline-block; width:14px; color:var(--color-muted) }
+table tr.list-band > th.band-count { font-variant-numeric:tabular-nums; white-space:nowrap }
+table tr[data-group-more] > td { padding-left:32px }
+.dt-stack tr.list-band { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.dt-stack tr.list-band > th { display:block; border:0; padding:5px }
+.dt-stack tr.list-band .band-count { margin-left:auto }

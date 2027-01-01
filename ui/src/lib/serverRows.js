@@ -6,7 +6,7 @@ import { howLong, NO_TIME, pastSeconds, startWords } from './dates.js'
 // What the Servers list shows, worked out without a browser.
 
 /** The list's place in its address (lib/listPlace.js). With no sort asked for, the longest offline come first, then other trouble. */
-export const PLACE = { find: 'find', picks: ['type'], sorts: ['name', 'state', 'offline', 'site', 'ip', 'type'], first: { key: 'offline', dir: 'desc' } }
+export const PLACE = { grouped: true, find: 'find', picks: ['type'], sorts: ['name', 'state', 'offline', 'site', 'ip', 'type'], first: { key: 'offline', dir: 'desc' } }
 
 const said = (v) => (v && v !== '-' && v !== '–' ? v : null)
 

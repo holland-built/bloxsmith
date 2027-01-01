@@ -1,14 +1,16 @@
+import { GroupRows } from '../components/GroupedList.jsx'
 import { createPortal } from 'react-dom'
+import Select from '../components/ax/Select.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
+import { ListPick, SortTh } from '../components/ListParts.jsx'
 import { plainReason } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
-import { pageOf } from '../lib/evidenceRows.js'
+import { inventoryScope, serverSection } from '../lib/listSections.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
 import { saysOffline } from '../lib/statusBucket.js'
@@ -20,9 +22,7 @@ import { useTick } from './overview/useTick.js'
 import './ZoneList.css'
 import './ServerList.css'
 
-// THE SERVERS LIST (2026-12-23). One table in the DNS page's calm look: every
-// server, the ones with a problem first until a heading sorts it, each name a
-// link to its own page, which holds the details. It only reads.
+// Keep urgent servers first when the other groups change.
 
 const PICKS = [{ key: 'type', label: 'Type', of: (r) => r.type, word: serverType }]
 const blank = (v) => (v && v !== '-' ? v : '')
@@ -59,35 +59,44 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const every = serverRows(model.rows, hosts)
   const asked = serversAsked(every, status)
   const rows = filterServers(asked, place.find, { type: picked(place.pick, 'type'), sort: place.sort })
-  const page = pageOf(rows, place.page)
+
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
   const has = { offline: every.some((r) => saysOffline(r.raw.status)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
-  const n = model.total ?? model.rows.length
+  const n = Math.max(model.total ?? 0, every.length)
+  const scope = inventoryScope(every.length, model.total)
+  const incomplete = !!scope || model.truncated || model.status === 'partial'
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
-    : serverCounts(rows, { total: n, more: model.truncated })
+    : !every.length && incomplete ? 'Server count unknown'
+    : serverCounts(rows, { total: n, more: incomplete && n === every.length })
   return (
     <div className="quick-zones quick-servers" data-server-list="" data-panel-id={panelId}>
       <ReadTime feed={feed} />
       <div className="zone-bar">
-        <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={place.find} onChange={(e) => place.set({ find: e.target.value })} />
+        <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={place.find} onChange={(e) => place.set({ find: e.target.value, open: [], more: {} })} />
+        <label>Group by <Select aria-label="Group by" value={place.group || 'state'}
+          onChange={e => place.set({ group: e.target.value, open: [], more: {} })}>
+          <option value="state">State</option>
+          {has.type && <option value="type">Type</option>}
+          <option value="version">Version</option>
+        </Select></label>
         <ListPick label="Filter by type" all="All types" rows={every} groups={PICKS} place={place} />
         <span data-server-count="">{count}{maintenance && <> · <span className="text-warn">Maintenance ON</span></>}</span>
       </div>
-      {status && !loading && <p role="status" data-landing-filter="" className="list-status">{statusLine(status, asked.length, { failed, short: model.truncated || n > every.length })}
+      {status && !loading && <p role="status" data-landing-filter="" className="list-status">{statusLine(status, asked.length, { failed, short: incomplete })}
         <button type="button" onClick={() => { window.location.hash = 'infra' }}>Clear filter</button></p>}
       {held.old && !failed && !loading && <p role="status" data-list-old="" className="list-status">{staleText({ error: true, data: held.value, readAtRef: { current: held.at } })}. <button type="button" onClick={feed.refetch}>Try again</button></p>}
       {failed ? <p role="alert" className="server-hint">Couldn&apos;t read servers. {plainReason(triage.error || model.reason)} {!isNoPermission(triage.error) && <button type="button" onClick={triage.refetch}>Try again</button>}</p> : <>
         {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
-        {model.truncated && <p className="server-hint">Infoblox sent only the first {model.rows.length.toLocaleString()} servers.</p>}
-        <table><thead><tr>
+        {!loading && incomplete && <p role="status" className="server-hint">{scope || 'Only part of the server list was read'}. Groups cover the servers loaded.</p>}
+        <div className="grouped-table"><table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
           {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
           {has.type && <SortTh place={place} by="type">Type</SortTh>}
         </tr></thead>
-          <tbody>{page.rows.map(({ id, raw: h, type }) => {
+          <tbody><GroupRows place={place} rows={rows} classify={row => serverSection(row, place.group)} expanded={rows.length <= 12 || !!(status || place.find || place.pick)} columns={3 + Number(has.offline) + Number(has.site) + Number(has.type)}>{({ id, raw: h, type }) => {
             const s = state(h)
             const off = offlineTime(h)
             return <tr key={id} data-server-row={h.name}>
@@ -98,11 +107,10 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
               <td>{blank(h.ip) && <ItemLink kind="address" value={h.ip}>{h.ip}</ItemLink>}</td>
               {has.type && <td className="text-muted">{type && serverType(type)}</td>}
             </tr>
-          })}</tbody>
-        </table>
-        {!loading && !rows.length && <p>{every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
+          }}</GroupRows></tbody>
+        </table></div>
+        {!loading && !rows.length && <p>{incomplete ? 'No match in the servers read.' : every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
         <ViaLine via={via} />
-        <Pager page={page} onPage={(to) => place.set({ page: to })} what="servers" of={`${rows.length.toLocaleString()} servers`} />
       </>}
     </div>
   )

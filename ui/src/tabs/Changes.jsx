@@ -1,3 +1,4 @@
+import { GroupHeading, GroupRows } from '../components/GroupedList.jsx'
 import { historySince } from '../lib/pageAhead.js'
 import HistoryItem, { CopyId } from '../components/HistoryItem.jsx'
 import CalmTime from '../components/CalmTime.jsx'
@@ -27,7 +28,8 @@ import {
   hasNoResult,
   isFailure,
   isOutOfHours,
-  leadRows,
+  changeOrder,
+  peopleGroups,
   notability,
   peopleCapNotice,
   repeats,
@@ -403,61 +405,99 @@ function groupCounts(group, partial) {
   return parts.join(' · ')
 }
 
-// The pages of one group. What narrows it, a search or a picked count, keeps the
-// order of time and starts at the first page.
-function usePages(rows, narrowed) {
-  const [asked, setAsked] = useState({ narrowed, page: 0 })
-  if (asked.narrowed !== narrowed) setAsked({ narrowed, page: 0 })
-  const setPage = (page) => setAsked({ narrowed, page })
-  const page = pageOf(narrowed ? rows : leadRows(rows, PAGE_ROWS), asked.page)
-  const pager = (what) => (rows.length > PAGE_ROWS && <tr className="chg-more"><td colSpan={6}>
-    <Pager page={page} onPage={setPage} what={what} of={`${rows.length.toLocaleString('en-US')} changes`} />
-  </td></tr>)
-  return [page.rows, pager]
+function useBatch(rows, narrowed, ordered = false) {
+  const [asked, setAsked] = useState({ narrowed, limit: PAGE_ROWS })
+  if (asked.narrowed !== narrowed) setAsked({ narrowed, limit: PAGE_ROWS })
+  const remaining = rows.length - asked.limit
+  const more = (what) => remaining > 0 && <tr className="chg-more"><td colSpan={6}>
+    <button type="button" className="text-link" onClick={() => setAsked({ narrowed, limit: asked.limit + 25 })}>
+      Show {Math.min(25, remaining)} more {what}
+    </button>
+  </td></tr>
+  return [(ordered ? rows : changeOrder(rows)).slice(0, asked.limit), more]
+}
+
+function PersonGroup({ group, renderRow }) {
+  const [open, setOpen] = useState(false)
+  const [rows, more] = useBatch(group.rows, '')
+  const first = rows[0]
+  if (group.rows.length === 1) return renderRow(first, 0, true)
+  return <>
+    <tr className="calm-group"><th colSpan={6}>
+      <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span> {shortActor(whoName(first)) || 'Unknown'} · {actionWord(first.action)} {resourceWord(first.resource) || first.resource}
+        <span>{group.rows.length.toLocaleString()} changes{group.failures > 0 && ' · ' + group.failures + ' failed'}</span>
+      </button>
+    </th></tr>
+    {open && rows.map((row, i) => renderRow(row, i, true))}
+    {open && more('changes')}
+  </>
 }
 
 function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
+  const [open, setOpen] = useState(true)
   const { people, automatic: groups } = parts
-  const [peopleRows, pager] = usePages(people, picked || search)
+  const failures = people.filter(isFailure).length
+  const grouped = !peopleNote && !picked && !search && people.length > PAGE_ROWS
+  const [peopleRows, pager] = useBatch(grouped ? peopleGroups(people) : people, picked || search, grouped)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
-    <table className="calm chg-table" aria-label="All changes, by kind of item">
+    <div className="grouped-table"><table className="calm chg-table" aria-label="All changes, by kind of item">
       <thead><tr>
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
-      <tbody data-changes-people-list="" aria-labelledby="chg-group-people">
-        <tr className="calm-group">
-          <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2>{people.length > 0 && <span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, peoplePartial)}</span>}</th>
-        </tr>
-        {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
-        {peopleRows.map((row, i) => renderRow(row, i, true))}
-        {pager('changes by people')}
+      <tbody data-changes-people-list="" aria-label="Changes by people">
+        <tr className="sr-only"><td colSpan={6}><h2>Changes by people</h2></td></tr>
+        {failures > 0 && !grouped && !peopleNote ? <GroupRows rows={peopleRows} columns={6}
+          expanded={!!(picked || search)} classify={r => isFailure(r) ? [0, 'Failed'] : [1, 'Changes by people']}>
+          {(row, i) => renderRow(row, i, true)}
+        </GroupRows> : <>
+          <GroupHeading label={failures ? 'Needs a look' : 'Changes by people'} columns={6}
+            count={people.length ? groupCounts({ total: people.length.toLocaleString(), deletions: people.filter(isDeletion).length }, peoplePartial) : '—'}
+            urgent={!!failures} shown={open} toggle={() => setOpen(!open)}
+            note={failures ? 'Changes by people · ' + failures + ' failed' : null} />
+          {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
+          {open && (grouped ? peopleRows.map(group => <PersonGroup key={group.key} group={group} renderRow={renderRow} />)
+            : peopleRows.map((row, i) => renderRow(row, i, true)))}
+        </>}
+        {open && pager(grouped ? 'groups' : 'changes by people')}
       </tbody>
-      {groups.map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
-    </table>
+      {[...groups].sort((a,b) => b.failures - a.failures).map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
+    </table></div>
   )
 }
 
 function AutomaticGroup({ group, partial, searching, renderRow }) {
   const [open, setOpen] = useState(searching)
-  const [rows, pager] = usePages(group.rows, searching)
+  const ordered = changeOrder(group.rows)
+  const [batch, more] = useBatch(ordered, searching, true)
+  const [page, setPage] = useState(0)
+  // Keep the existing pager for routine activity only when every failure
+  // and deletion fits up front. A longer set of issues expands in place.
+  const routine = group.failures + group.deletions <= PAGE_ROWS && !searching
+  const current = routine ? pageOf(ordered, page) : null
+  const rows = current?.rows ?? batch
   const name = resourceWord(group.resource) || group.resource
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
   return (
     <tbody data-changes-group={group.resource} aria-label={name}>
-      <tr className="calm-group">
-        <th scope="rowgroup" colSpan={6} title={group.resource}>
+      <tr className="list-band">
+        <th scope="rowgroup" title={group.resource}>
           <h2>
-            <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button type="button" className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span> {name} · automatic{' '}
-              <span>{groupCounts(group, partial)}</span>{' '}
-              <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
             </button>
           </h2>
         </th>
+        <th role="cell" className="band-count">{groupCounts(group, partial)}</th>
+        <th role="cell" colSpan={4}>
+              <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
+        </th>
       </tr>
       {open && rows.map((row, i) => renderRow(row, i, false))}
-      {open && pager(`changes to ${name}`)}
+      {open && (current ? group.rows.length > PAGE_ROWS && <tr className="chg-more"><td colSpan={6}>
+        <Pager page={current} onPage={setPage} what={`changes to ${name}`} of={`${group.rows.length.toLocaleString('en-US')} changes`} />
+      </td></tr> : more(`changes to ${name}`))}
     </tbody>
   )
 }

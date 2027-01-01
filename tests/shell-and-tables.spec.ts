@@ -47,7 +47,7 @@ test('the button that opens a row covers its cell, and the whole row shows the f
   await installFixtures(page, 'assets');
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#assets');
-  const row = page.locator('[data-panel-id="assets-list"] tbody tr').first();
+  const row = page.locator('[data-panel-id="assets-list"] tbody tr:has(> td:not([colspan]))').first();
   const open = row.locator('[data-row-open]');
   await expect(open).toBeAttached();
   const [c, b] = await Promise.all([open.locator('..').boundingBox(), open.boundingBox()]);

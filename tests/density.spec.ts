@@ -51,7 +51,7 @@ type Probe = {
 // encloses it, plus every table's scroll wrapper.
 function probe(): Probe {
   const table = document.querySelector('table');
-  const row = table?.querySelector('tbody tr') as HTMLElement | null;
+  const row = table?.querySelector('tbody tr:has(> td:not([colspan]))') as HTMLElement | null;
   const td = row?.querySelector('td') as HTMLElement | null;
 
   let card: HTMLElement | null = (table as HTMLElement | null) ?? null;

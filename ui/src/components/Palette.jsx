@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { actionRows } from '../lib/iq.js'
-import { recordQuery, searchHits } from '../lib/searchRows.js'
+import { recordQuery, searchHits, searchSections } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -22,13 +22,14 @@ const NO_RECORDS = []
 
 export default function Palette({ tabs, jobs = [], opens, onPick, search, onClose }) {
   const [q, setQ] = useState(search.text)
+  const [limits, setLimits] = useState({})
   const [idx, setIdx] = useState(0)
   const inputRef = useRef(null)
   // Whether picking a result has already sent focus elsewhere (a tab change
   // moves focus to the page itself).
   const pickedRef = useRef(false)
 
-  const { data } = useApi('/api/data')
+  const { data, error: snapshotError } = useApi('/api/data')
   const showIQ = !opens || opens('incidents')
   const [asked, setAsked] = useState(false)
   const needsIQ = showIQ && !!q.trim()
@@ -51,7 +52,22 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const records = current && Array.isArray(found.data?.rows) ? found.data.rows : NO_RECORDS
   // When that read went to the Infoblox API instead, the palette says so and why.
   const fellBack = current && Number(found.data?._via?.api) > 0 ? found.data._via : null
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
+  const { hits: matches, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
+
+  const groups = useMemo(() => searchSections(matches, limits), [matches, limits])
+  const hits = useMemo(() => groups.flatMap(g => g.rows), [groups])
+  const partial = snapshotError || ['hosts', 'subnets', 'zones', 'leases'].some(k => data?._meta?.[k] === 'error')
+    || (current && (found.error || found.data?.status === 'error' || found.data?.availability === 'error'))
+
+  const limited = data?._totals?.degraded || ['hosts', 'subnets'].some(k => data?._totals?.[k] > data?.[k]?.length)
+    || ['zones', 'leases', 'subnets'].some(k => data?.[k]?.length >= 5000)
+    || (current && (found.data?.truncated || found.data?.has_more))
+
+  const inventory = ['hosts', 'subnets', 'zones', 'leases'].filter(k => Array.isArray(data?.[k]) && data?._meta?.[k] !== 'error')
+  const searched = ['pages', ...inventory,
+    ...(current && !found.error && found.data?.availability !== 'error' && Array.isArray(found.data?.rows) ? ['DNS records'] : []),
+    ...(showIQ && !iq.error && iq.data?.availability !== 'error' && Array.isArray(iq.data?.actions) ? ['IQ actions'] : [])]
+  const incomplete = limited || partial || inventory.length < 4 || iqNote || (recordQuery(q) && !current)
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -60,6 +76,11 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   }, [idx, hits])
 
   function pick(t) {
+    if (t.more) {
+      setLimits(prev => ({ ...prev, [t.more]: (prev[t.more] ?? 12) + 25 }))
+      inputRef.current?.focus()
+      return
+    }
     pickedRef.current = true
     onClose()
     // A tab still goes through onPick, so App.jsx keeps owning tab navigation.
@@ -83,12 +104,12 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
         <input {...MACHINE_TEXT}
           ref={inputRef}
           value={q}
-          onChange={(e) => { setQ(e.target.value); setIdx(0) }}
+          onChange={(e) => { setQ(e.target.value); setIdx(0); setLimits({}) }}
           onKeyDown={(e) => {
             // The input is the only tab stop in here, so Tab has nowhere to go
             // but out into the page behind the overlay.
             if (e.key === 'Tab') e.preventDefault()
-            else if (e.key === 'ArrowDown') setIdx((i) => Math.min(i + 1, hits.length - 1))
+            else if (e.key === 'ArrowDown') setIdx((i) => Math.max(0, Math.min(i + 1, hits.length - 1)))
             else if (e.key === 'ArrowUp') setIdx((i) => Math.max(i - 1, 0))
             else if (e.key === 'Enter' && hits[idx]) {
               // Closing hands focus back to the opener during this keydown, so
@@ -107,10 +128,16 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
           aria-activedescendant={hits[idx] ? `palette-opt-${hits[idx].id}` : undefined}
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
+        {q.trim() && incomplete && <p role="status" className="px-4 text-muted">Searched {searched.join(', ')}. More matches may exist.</p>}
+        {partial && <p role="status" className="px-4 text-warn">Some search results couldn’t be read.</p>}
         {iqNote && <p role="status" className="px-4 py-1 text-note text-muted">{iqNote}</p>}
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
-          {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
-          {hits.map((t, i) => (
+          {hits.length === 0 && !partial && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
+          {groups.map(group => <div role="group" key={group.label} aria-label={group.label}>
+            <div className="px-4 py-1 text-note text-muted">{group.label} · {group.total.toLocaleString()} found</div>
+            {group.rows.map((t, offset) => {
+              const i = group.start + offset
+              return (
             <button
               key={t.id}
               id={`palette-opt-${t.id}`}
@@ -127,7 +154,8 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
                 <span className="max-w-[50%] shrink-0 text-right [overflow-wrap:anywhere] text-note text-dim" data-palette-note="">{t.note}</span>
               )}
             </button>
-          ))}
+          )})}
+          </div>)}
         </div>
         {fellBack && <ViaLine via={fellBack} className="px-4 pb-2 mt-0" />}
     </Dialog>
