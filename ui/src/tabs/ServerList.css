@@ -11,3 +11,7 @@
 .quick-servers > p.server-hint { margin:0 0 12px; color:var(--color-txt); font-size:var(--text-body) }
 .quick-servers > p.server-hint[role="status"] { color:var(--color-muted); margin-bottom:6px }
 .quick-servers td > small { display:block; color:var(--color-muted); font-size:var(--text-copy); line-height:20px }
+.quick-servers .list-sections > div { overflow-x:auto }
+.quick-servers .list-sections table { border:0; border-radius:0 }
+.quick-servers .zone-bar { flex-wrap:wrap }
+.quick-servers .zone-bar input { max-width:100% }

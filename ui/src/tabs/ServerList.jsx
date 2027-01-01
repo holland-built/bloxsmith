@@ -74,7 +74,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
     <div className="quick-zones quick-servers" data-server-list="" data-panel-id={panelId}>
       <ReadTime feed={feed} />
       <div className="zone-bar">
-        <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={place.find} onChange={(e) => place.set({ find: e.target.value })} />
+        <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={place.find} onChange={(e) => place.set({ find: e.target.value, open: [], more: {} })} />
         <ListPick label="Filter by type" all="All types" rows={every} groups={PICKS} place={place} />
         <span data-server-count="">{count}{maintenance && <> · <span className="text-warn">Maintenance ON</span></>}</span>
       </div>
@@ -85,7 +85,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
         {!loading && incomplete && <p role="status" className="server-hint">{scope || 'Only part of the server list was read'}. Groups cover the servers loaded.</p>}
-        <ListSections rows={rows} classify={serverSection} expanded={!!(status || place.find || place.pick)}>{batch => <table><thead><tr>
+        <ListSections place={place} rows={rows} classify={serverSection} expanded={!!(status || place.find || place.pick)}>{batch => <table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
           {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
