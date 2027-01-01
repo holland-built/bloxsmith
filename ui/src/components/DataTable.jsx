@@ -225,7 +225,7 @@ export function DataTable({
   what,
   of,
   always,
-  section = false, classify, expanded, groupLinks, layout,
+  section = false, classify, expanded, layout,
   narrowed = '',
   sort,
   onSort,
@@ -928,7 +928,6 @@ export function DataTable({
           )
         }}</GroupRows>
       </tbody>
-      {groupLinks?.(cols.length)}
     </table>
   )
 

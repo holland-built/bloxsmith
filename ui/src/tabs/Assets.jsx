@@ -1,4 +1,3 @@
-import { GroupHeading } from '../components/GroupedList.jsx'
 import { deviceSection, deviceTotal, inventoryTypes } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -200,7 +199,6 @@ export default function Assets() {
       list={list}
       byType={byType}
       typesFailed={failedRead(filters)}
-      onType={t => setHashParams('assets', { type: t, managed: 'all' })}
       managed={managed}
       onManaged={(value) => setHashParams('assets', { ...hp, managed: value })}
       onShowAll={() => { setInput(''); setQ(''); setHashParams('assets', { managed: 'all' }) }}
@@ -397,7 +395,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 const SEPARATE = 'The two numbers come from separate reads and can differ for a while.'
 const managedTag = (managed) => (managed === true ? { word: 'Managed', tone: 'ok' } : managed === false ? { word: 'Unmanaged', tone: 'warn' } : null)
 
-function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, headline, historyIP }) {
+function AssetList({ list, byType, typesFailed, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, headline, historyIP }) {
   const [ticks, setTicks] = useState(new Map())
   const [change, setChange] = useState(null)
   const ticked = [...ticks.values()]
@@ -565,13 +563,6 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
   const table = batch => <AssetTable
     classify={localGroups || byType ? deviceSection : undefined}
     expanded={managed === 'all' || visible.length <= 3 || visible.every(r => deviceSection(r)[0] !== 0)}
-    groupLinks={columns => byType && !selected && !page && !ticked.length && !unavailable && !partial ?
-      <tbody aria-label="All devices by type">
-        <tr className="list-band"><th colSpan={columns}>All devices by type · account totals</th></tr>
-        {byType.map(t => <GroupHeading key={t.label} wideFirst columns={columns} disabled={!!change}
-          label={t.label === UNCLASSIFIED ? 'Type unknown' : t.label} count={t.count}
-          toggle={() => onType(t.label)} />)}
-      </tbody> : null}
     section={localGroups}
     ticks={ticks}
     onTicks={setTicks}
@@ -673,7 +664,8 @@ function AssetList({ list, byType, typesFailed, onType, allTotal, managed, onMan
                 </p>
               )}
                 <div className="as-asset-list">
-                  {table(visible)}
+                  {byType && <p className="ev-summary">{countOf(visible.length, 'device')} on this page</p>}
+                  <div className="grouped-table">{table(visible)}</div>
                 </div>
               {!localGroups && pager}
             </>

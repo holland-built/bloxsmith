@@ -68,21 +68,22 @@ for (const width of [390, 1440]) for (const theme of ['light','dark']) {
       await page.keyboard.press('Escape')
       await expect(palette).toBeHidden()
     })
-    test('all device types are reachable without paging', async ({page}) => {
+    test('device groups count this page and unknown devices remain one click away', async ({page}) => {
       await installFixtures(page,'assets')
       await page.route('**/api/csp/asset-filters*',r=>r.fulfill({json:{availability:'ok',total:10000,
         types:[{label:'Laptop',count:9999},{label:'Unclassified',count:1}]}}))
       await page.route('**/api/csp/assets?*',r=>r.fulfill({json:{availability:'ok',total:10000,has_more:true,
         rows:[{cqid:'test',name:'sample',type:'Laptop',managed:true}]}}))
       await page.goto('/#assets')
-      const types = page.getByRole('rowgroup',{name:'All devices by type'})
-      await expect(types.getByRole('button').first()).toContainText('Type unknown')
-      await expect(types).toContainText('9,999')
+      const list = page.locator('[data-panel-id="assets-list"]')
+      await expect(list).toContainText('1 device on this page')
+      await expect(list.locator('.list-band')).toHaveCount(1)
+      await expect(list.locator('.band-count')).toHaveText('1')
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
-      await types.getByRole('button').first().press('Enter')
+      await page.locator('[data-asset-headline] a').press('Enter')
       await expect(page).toHaveURL(/type=Unclassified/)
       await page.goBack()
-      await expect(types).toBeVisible()
+      await expect(list.locator('.band-count')).toHaveText('1')
     })
   })
 }

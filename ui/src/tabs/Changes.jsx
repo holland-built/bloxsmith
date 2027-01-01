@@ -442,7 +442,7 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
   const [peopleRows, pager] = useBatch(grouped ? peopleGroups(people) : people, picked || search, grouped)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
-    <table className="calm chg-table" aria-label="All changes, by kind of item">
+    <div className="grouped-table"><table className="calm chg-table" aria-label="All changes, by kind of item">
       <thead><tr>
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
@@ -463,7 +463,7 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
         {open && pager(grouped ? 'groups' : 'changes by people')}
       </tbody>
       {[...groups].sort((a,b) => b.failures - a.failures).map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
-    </table>
+    </table></div>
   )
 }
 
@@ -481,16 +481,16 @@ function AutomaticGroup({ group, partial, searching, renderRow }) {
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
   return (
     <tbody data-changes-group={group.resource} aria-label={name}>
-      <tr className="calm-group list-band">
-        <th scope="rowgroup" colSpan={2} title={group.resource}>
+      <tr className="list-band">
+        <th scope="rowgroup" title={group.resource}>
           <h2>
-            <button type="button" className="chg-group" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button type="button" className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span> {name} · automatic{' '}
             </button>
           </h2>
         </th>
         <th role="cell" className="band-count">{groupCounts(group, partial)}</th>
-        <th role="cell" colSpan={3}>
+        <th role="cell" colSpan={4}>
               <span>{newest ? `Newest ${newest === 'Today' ? '' : `${newest}, `}${formatTime(group.newestTs)}` : 'Time not recorded'}</span>
         </th>
       </tr>
