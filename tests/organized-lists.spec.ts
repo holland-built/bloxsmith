@@ -61,6 +61,7 @@ for (const width of [390, 1440]) for (const theme of ['light','dark']) {
       await palette.locator('input').fill('sample')
       await expect(palette.getByRole('group',{name:'Servers'})).toContainText('50 found')
       await expect(palette.getByRole('group',{name:'DNS zones'})).toContainText('sample.example')
+      await expect(palette).toContainText('Searched pages, hosts, zones')
       await expect(palette).toContainText('More matches may exist')
       await palette.getByRole('option',{name:'Show 25 more servers'}).click()
       await expect(palette.getByRole('group',{name:'Servers'}).getByRole('option')).toHaveCount(38)

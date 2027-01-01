@@ -63,8 +63,11 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
     || ['zones', 'leases', 'subnets'].some(k => data?.[k]?.length >= 5000)
     || (current && (found.data?.truncated || found.data?.has_more))
 
-  const searched = ['pages', ...['hosts','subnets','zones','leases'].filter(k => Array.isArray(data?.[k]) && data?._meta?.[k] !== 'error'),
-    ...(current && Array.isArray(found.data?.rows) ? ['DNS records'] : []), ...(showIQ && iq.data?.actions ? ['IQ actions'] : [])]
+  const inventory = ['hosts', 'subnets', 'zones', 'leases'].filter(k => Array.isArray(data?.[k]) && data?._meta?.[k] !== 'error')
+  const searched = ['pages', ...inventory,
+    ...(current && !found.error && found.data?.availability !== 'error' && Array.isArray(found.data?.rows) ? ['DNS records'] : []),
+    ...(showIQ && !iq.error && iq.data?.availability !== 'error' && Array.isArray(iq.data?.actions) ? ['IQ actions'] : [])]
+  const incomplete = limited || partial || inventory.length < 4 || iqNote || (recordQuery(q) && !current)
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -125,7 +128,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
           aria-activedescendant={hits[idx] ? `palette-opt-${hits[idx].id}` : undefined}
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
-        {q.trim() && (limited || partial || searched.length < 5) && <p role="status" className="px-4 text-muted">Searched {searched.join(', ')}. More matches may exist.</p>}
+        {q.trim() && incomplete && <p role="status" className="px-4 text-muted">Searched {searched.join(', ')}. More matches may exist.</p>}
         {partial && <p role="status" className="px-4 text-warn">Some search results couldn’t be read.</p>}
         {iqNote && <p role="status" className="px-4 py-1 text-note text-muted">{iqNote}</p>}
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
