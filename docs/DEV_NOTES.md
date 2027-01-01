@@ -93,3 +93,45 @@ For the full set before a release, run `--shard=1/3`, `2/3` and `3/3` side by si
 `PW_REMOTE_TIMEOUT_MIN=60`. Between fixes rerun only the failed and touched files. A test that fails
 once gets `--repeat-each=10` before anyone calls it unsteady: on 2026-12-13 that showed a real fault.
 `scripts/e2e.sh` is the older, slower way, where the app runs on the Mac.
+## Run the scheduled checks on a Mac
+
+`scripts/watch-local.py` fetches a fresh copy of GitHub's `master` for each run.
+It checks Portal tool, service and cube metadata daily and runs the dependency
+and upstream checks on the first run, then seven days after each successful
+check. A failed check retries on the next run. Three consecutive failed days
+raise a GitHub issue. Cube `meta.ai_context` changes are recorded in the log
+without triggering an issue on their own.
+
+Use Python 3.13 in a virtual environment outside the checkout with
+`mcp==1.30.0` installed. Run setup from a terminal where `git`, `gh`, `npm`
+and `go` are on PATH. The signed-in GitHub CLI account needs issue write access.
+Put one of these key sources in
+`~/Library/Application Support/bloxsmith-watch/settings.toml`:
+
+```toml
+# Use an existing generic-password Keychain item:
+keychain_service = "your-keychain-service"
+# keychain_account = "your-keychain-account"  # if needed to select the item
+
+# Or use a private file that contains only the Portal key:
+# key_file = "~/.config/bloxsmith-watch/portal-key"
+
+# Optional for a fork:
+# repo = "owner/repository"
+```
+
+Use file permissions `600` for a key file. Run the commands below with the
+same virtual environment. `--dry-run` previews the plan without contacting
+Portal or GitHub. Run again with `--install` to install a user LaunchAgent at
+03:17 local time. It catches up on wake while you are logged in. To update the
+installed watcher, run `--install` again from the new checkout. `--uninstall`
+removes the schedule and keeps settings and logs.
+
+```sh
+python scripts/watch-local.py --dry-run
+python scripts/watch-local.py --install --dry-run
+```
+
+Check `~/Library/Logs/bloxsmith-watch/watch.log` after the first scheduled run.
+The log keeps up to three 64 KiB files and records results without response
+bodies or credentials.
