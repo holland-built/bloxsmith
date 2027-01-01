@@ -48,7 +48,8 @@ import { formatDay, formatTime, formatWhen } from '../lib/dates.js'
 import { dayWord } from '../lib/madeItems.js'
 import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
-import { PAGE_ROWS } from '../lib/evidenceRows.js'
+import { Pager } from '../components/ListParts.jsx'
+import { PAGE_ROWS, pageOf } from '../lib/evidenceRows.js'
 
 import { useHashParams } from '../lib/hash.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
@@ -434,7 +435,7 @@ function PersonGroup({ group, renderRow }) {
 
 function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
   const { people, automatic: groups } = parts
-  const grouped = !picked && !search && people.length > PAGE_ROWS
+  const grouped = !peopleNote && !picked && !search && people.length > PAGE_ROWS
   const [peopleRows, pager] = useBatch(grouped ? peopleGroups(people) : people, picked || search, grouped)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
@@ -458,7 +459,14 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
 
 function AutomaticGroup({ group, partial, searching, renderRow }) {
   const [open, setOpen] = useState(searching)
-  const [rows, pager] = useBatch(group.rows, searching)
+  const ordered = changeOrder(group.rows)
+  const [batch, more] = useBatch(ordered, searching, true)
+  const [page, setPage] = useState(0)
+  // Keep the existing pager for routine activity only when every failure
+  // and deletion fits up front. A longer set of issues expands in place.
+  const routine = group.failures + group.deletions <= PAGE_ROWS && !searching
+  const current = routine ? pageOf(ordered, page) : null
+  const rows = current?.rows ?? batch
   const name = resourceWord(group.resource) || group.resource
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
   return (
@@ -475,7 +483,9 @@ function AutomaticGroup({ group, partial, searching, renderRow }) {
         </th>
       </tr>
       {open && rows.map((row, i) => renderRow(row, i, false))}
-      {open && pager(`changes to ${name}`)}
+      {open && (current ? group.rows.length > PAGE_ROWS && <tr className="chg-more"><td colSpan={6}>
+        <Pager page={current} onPage={setPage} what={`changes to ${name}`} of={`${group.rows.length.toLocaleString('en-US')} changes`} />
+      </td></tr> : more(`changes to ${name}`))}
     </tbody>
   )
 }
