@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { HOST_TRIAGE, installFixtures } from './page-fixtures'
+import { HOST_TRIAGE, installBaselineWorld, installFixtures } from './page-fixtures'
 
 for (const width of [390, 1440]) for (const theme of ['light','dark']) {
   test.describe(`${width} ${theme}`, () => {
@@ -27,6 +27,45 @@ for (const width of [390, 1440]) for (const theme of ['light','dark']) {
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
       await list.getByRole('textbox').fill('test-host-9001')
       await expect(list.locator('[data-server-row]')).toHaveCount(1)
+    })
+    test('history, log and search expose problems and remain keyboard accessible', async ({page}) => {
+      await installBaselineWorld(page)
+      const rows = Array.from({length:30}, (_, i) => ({
+        id:'test-'+i, user:'operator', who_kind:'person', action:'UPDATE', resource:'record',
+        resource_name:'sample-'+i+'.example', result:i === 29 ? 'failed' : 'success',
+        ts:new Date(Date.now() - (i + 1)*1000).toISOString(),
+      }))
+      await page.route('**/api/csp-audit*',r=>r.fulfill({json:{rows,count:30,status:'ok',truncated:false}}))
+      const entries = ['read','rbac_denied','update-error'].map((event,seq)=>({
+        actor:'test', event, seq, ts:Math.floor(Date.now()/1000)-seq, detail:{},
+      }))
+      await page.route('**/api/audit/log*',r=>r.fulfill({json:{entries,total:3,chain_valid:true,append_failures:0}}))
+      await page.route('**/api/data',r=>r.fulfill({json:{
+        hosts:Array.from({length:50},(_,i)=>({name:'sample-host-'+i})),
+        zones:[{fqdn:'sample.example'}],_totals:{hosts:10000},
+      }}))
+      await page.goto('/#history')
+      const people = page.locator('[data-changes-people-list]')
+      await people.getByRole('button',{name:/30 changes.*1 failed/}).press('Enter')
+      await expect(people.locator('[data-flag="failed"]')).toHaveCount(1)
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+      await page.goto('/#audit')
+      const log = page.locator('[data-panel-id="audit-log"]')
+      await expect(log.locator('.section-toggle').first()).toContainText('Refused')
+      const failed = log.getByRole('button',{name:/Failed.*1/})
+      await failed.press('Space')
+      await expect(failed).toHaveAttribute('aria-expanded','false')
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+      await page.keyboard.press('ControlOrMeta+k')
+      const palette = page.getByRole('dialog',{name:'Command palette'})
+      await palette.locator('input').fill('sample')
+      await expect(palette.getByRole('group',{name:'Servers'})).toContainText('50 found')
+      await expect(palette.getByRole('group',{name:'DNS zones'})).toContainText('sample.example')
+      await expect(palette).toContainText('More matches may exist')
+      await palette.getByRole('option',{name:'Show 25 more servers'}).click()
+      await expect(palette.getByRole('group',{name:'Servers'}).getByRole('option')).toHaveCount(38)
+      await page.keyboard.press('Escape')
+      await expect(palette).toBeHidden()
     })
     test('all device types are reachable without paging', async ({page}) => {
       await installFixtures(page,'assets')
