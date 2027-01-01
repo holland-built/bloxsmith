@@ -120,4 +120,6 @@ async def call_each(tool, items, *, pace=PACE, waits=RATE_LIMIT_WAITS, session_f
 
 def _tool_text(result) -> str:
     """First text block of a call_tool result, or '{}' when empty."""
+    if result.isError:
+        raise ValueError("MCP returned a tool error")
     return result.content[0].text if result.content else "{}"

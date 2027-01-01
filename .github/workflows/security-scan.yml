@@ -20,8 +20,8 @@ name: Scheduled vulnerability scan
 # ci.yml keeps its two scan steps. That is deliberate: there it is a GATE that
 # reddens a build before a bad dependency lands. Here it is a WATCHER that
 # reports one that landed while nobody was looking. Same commands, different
-# jobs, and the "Scan settings still agree with ci.yml" step below stops the
-# two from drifting apart.
+# jobs. The shared scan script reads the advisory floor and Go scanner pin
+# directly from ci.yml.
 #
 # Weekly, not daily. Three ecosystems on a small tree, and a daily advisory
 # mail is the notification that gets filtered by week three — the failure mode
@@ -66,229 +66,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # DRIFT GUARD. The scan settings now live in two files. Cross-referencing
-      # comments enforce nothing — they are a promise, and promises are what
-      # let the `npm audit` comment in ci.yml claim for months that a step ran
-      # which had never existed. So this asserts it instead.
-      #
-      # It compares SETTINGS, not command text: the commands here differ from
-      # ci.yml's on purpose (this one needs --json to classify). What must not
-      # drift is the pinned govulncheck version and the severity floor.
-      #
-      # Deliberately dependency-free — grep and sed, no PyYAML. A drift guard
-      # that needs a package installed is one more thing that can take the
-      # detector down with it.
-      - name: Scan settings still agree with ci.yml
-        run: |
-          set -euo pipefail
-          CI=.github/workflows/ci.yml
-
-          CI_GOVULN=$(grep -o 'golang.org/x/vuln/cmd/govulncheck@v[0-9.]*' "$CI" | sort -u)
-          [ "$(printf '%s\n' "$CI_GOVULN" | wc -l)" -eq 1 ] || {
-            echo "::error::ci.yml pins more than one govulncheck version: $CI_GOVULN"
-            exit 1
-          }
-          [ "$CI_GOVULN" = "$GOVULNCHECK" ] || {
-            echo "::error::govulncheck pin drifted. ci.yml has '$CI_GOVULN', this workflow has '$GOVULNCHECK'. Update whichever is behind."
-            exit 1
-          }
-
-          CI_LEVEL=$(grep -o 'npm audit --audit-level=[a-z]*' "$CI" | sed 's/.*=//' | sort -u)
-          [ "$CI_LEVEL" = "$SEVERITY_FLOOR" ] || {
-            echo "::error::npm severity floor drifted. ci.yml audits at '$CI_LEVEL', this workflow reports at '$SEVERITY_FLOOR'. Update whichever is behind."
-            exit 1
-          }
-
-          echo "in step with ci.yml: govulncheck $CI_GOVULN, npm floor $CI_LEVEL"
-        env:
-          GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.6.0
-          SEVERITY_FLOOR: moderate
-
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
-
-      - name: Install UI dependencies
-        working-directory: ui
-        run: npm ci
-
-      # THE EXIT CODE IS NOT THE ANSWER. `npm audit` exits non-zero when it
-      # FINDS something, which is a working scanner, and also when it breaks,
-      # which is not. A step that simply fails cannot tell those apart, and an
-      # `if: failure()` arm reading "the detector is broken" would fire every
-      # time the detector did its job.
-      #
-      # So the exit code is captured, never acted on, and the classification is
-      # made from the JSON: `npm audit --json` always emits
-      # metadata.vulnerabilities with a count per severity. If that object is
-      # there, the scan ran. If it is not, the scan broke. The counts then say
-      # whether anything was found. Verified against npm on this tree: a clean
-      # run emits `{"info":0,...,"total":0}` and exits 0.
-      #
-      # No --audit-level here on purpose. The floor is applied when counting, so
-      # this workflow decides what it reports rather than inheriting npm's
-      # all-or-nothing exit semantics — and the drift guard above pins that floor
-      # to the one ci.yml gates on.
-      - name: npm audit (ui/)
-        id: npm
-        working-directory: ui
-        run: |
-          set +e
-          npm audit --json > "$RUNNER_TEMP/npm-audit.json" 2> "$RUNNER_TEMP/npm-audit.err"
-          echo "code=$?" >> "$GITHUB_OUTPUT"
-          exit 0
+          node-version: "24"
 
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          # PINNED EXACTLY, matching ci.yml, and for the reason ci.yml records:
-          # a floating '1.26.x' resolved to 1.26.5 against a go.mod requiring
-          # 1.26.6, and with GOTOOLCHAIN=local the job cannot fetch its way out.
-          go-version: '1.26.12'
+          go-version: "1.26.12"
 
-      # TEXT MODE, NOT --json, AND THAT IS THE WHOLE POINT.
-      #
-      # `govulncheck -json` exits 0 whether or not it found anything, and its
-      # stream carries a `finding` object for every advisory in the dependency
-      # graph INCLUDING ones nothing calls. Measured on this tree today: the
-      # JSON run exits 0 and contains one finding, GO-2026-5932 in
-      # golang.org/x/crypto, at module level, uncalled. Classifying "any finding
-      # object" as actionable would have opened an issue about it every Tuesday
-      # forever.
-      #
-      # Text mode already does the reachability judgement, and does it better
-      # than anything written here would: exit 3 means a vulnerability your code
-      # actually calls, exit 0 means clean. On the same tree, text mode prints
-      # "No vulnerabilities found" and exits 0 while reporting the x/crypto one
-      # as required-but-uncalled. So the exit code IS the answer here — but only
-      # because the tool, not this workflow, decided what counts.
-      #
-      # Any other non-zero code is govulncheck failing to run, which is a broken
-      # detector and is reported as one.
-      - name: govulncheck (go/)
-        id: govuln
-        working-directory: go
-        run: |
-          set +e
-          go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./... \
-            > "$RUNNER_TEMP/govulncheck.txt" 2>&1
-          echo "code=$?" >> "$GITHUB_OUTPUT"
-          exit 0
-        env:
-          GOTOOLCHAIN: local
-
-      # always(): a scan that never ran is the outcome this job exists to
-      # report, so classification must survive a failed checkout, npm ci, or Go
-      # setup. Without it the interesting failures are exactly the silent ones.
-      - name: Classify the result
+      - name: Scan and classify the result
         id: verdict
-        if: always()
-        env:
-          NPM_CODE: ${{ steps.npm.outputs.code }}
-          GOVULN_CODE: ${{ steps.govuln.outputs.code }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-
-          tmp = os.environ["RUNNER_TEMP"]
-          floor = ("moderate", "high", "critical")   # pinned to ci.yml by the drift guard
-          npm_code = os.environ.get("NPM_CODE", "")
-          go_code = os.environ.get("GOVULN_CODE", "")
-
-          npm_sec, go_sec = [], []
-          findings = broken = False
-
-          # ---- npm: the JSON decides, never the exit code -------------------
-          if npm_code == "":
-              broken = True
-              npm_sec = ["`npm audit` never ran — a step before it failed. "
-                         "Nothing is known about the UI dependency tree."]
-          else:
-              try:
-                  data = json.load(open(f"{tmp}/npm-audit.json"))
-                  counts = data["metadata"]["vulnerabilities"]
-              except Exception as exc:
-                  broken = True
-                  err = ""
-                  try:
-                      err = open(f"{tmp}/npm-audit.err").read().strip()[:800]
-                  except OSError:
-                      pass
-                  npm_sec = [f"`npm audit` exited {npm_code} and produced nothing this "
-                             f"could read (`{type(exc).__name__}: {exc}`), so it broke "
-                             "rather than found something.", ""]
-                  if err:
-                      npm_sec += ["```", err, "```"]
-              else:
-                  hits = {k: counts.get(k, 0) for k in floor}
-                  total = sum(hits.values())
-                  if total:
-                      findings = True
-                      npm_sec = [f"**{total}** advisory/advisories at moderate or above "
-                                 f"({', '.join(f'{v} {k}' for k, v in hits.items() if v)}).", ""]
-                      for name, v in sorted(data.get("vulnerabilities", {}).items()):
-                          if v.get("severity") in floor:
-                              via = v.get("via", [])
-                              ids = [x.get("url", x.get("title", "")) for x in via
-                                     if isinstance(x, dict)]
-                              npm_sec.append(f"- `{name}` — {v.get('severity')}"
-                                             + (f" — {ids[0]}" if ids else ""))
-                      npm_sec += ["", "Fix attempt: `cd ui && npm audit fix`. If the bundle "
-                                  "changes, rebuild `go/web` or ci.yml's dist-freshness "
-                                  "step will redden."]
-                  else:
-                      npm_sec = ["Clean — nothing at moderate or above."]
-
-          # ---- Go: the exit code decides, because govulncheck judged --------
-          # 0 clean · 3 a vulnerability your code actually calls · anything
-          # else, the tool failed. Uncalled advisories are 0 by design.
-          if go_code == "":
-              broken = True
-              go_sec = ["`govulncheck` never ran — a step before it failed. "
-                        "Nothing is known about the Go module."]
-          elif go_code == "0":
-              go_sec = ["Clean — no vulnerability that this code calls."]
-          elif go_code == "3":
-              findings = True
-              try:
-                  out = open(f"{tmp}/govulncheck.txt").read().strip()
-              except OSError:
-                  out = "(output missing)"
-              go_sec = ["`govulncheck` exit 3 — a vulnerability on a code path this "
-                        "module actually calls.", "", "```", out[:6000], "```"]
-          else:
-              broken = True
-              try:
-                  out = open(f"{tmp}/govulncheck.txt").read().strip()
-              except OSError:
-                  out = "(output missing)"
-              go_sec = [f"`govulncheck` exited {go_code}, which is neither 0 (clean) nor "
-                        "3 (found something). It failed to run.", "",
-                        "```", out[:3000], "```"]
-
-          state = "broken" if broken else ("findings" if findings else "clean")
-          run_url = os.environ["RUN_URL"]
-
-          if broken:
-              lead = ("**This is not a scan result. It is a report that no scan result "
-                      "exists.** While this issue is open, silence from this workflow "
-                      "means nothing at all.")
-          elif findings:
-              lead = ("A scheduled scan found something. This is what a push would have "
-                      "caught, on a week when nobody pushed.")
-          else:
-              lead = ""
-
-          body = [lead, "", f"Run: {run_url}", "",
-                  "## npm (`ui/`)", ""] + npm_sec + ["", "## Go (`go/`)", ""] + go_sec
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
-              fh.write(f"state={state}\n")
-              fh.write("body<<BODYEOF\n" + "\n".join(body) + "\nBODYEOF\n")
-          print(f"verdict: {state}")
-          PY
+        run: python3 scripts/watch_security.py
 
       # THE BODY GOES THROUGH env, NEVER THROUGH ${{ }}. Advisory titles and
       # package names in it come from the npm registry — third-party text this
