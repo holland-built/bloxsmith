@@ -17,3 +17,12 @@ test('unknown unmanaged devices count only once', () => {
   const groups = sections([{type:'Laptop',managed:true},{managed:false},{type:'Phone',managed:false}], deviceSection)
   assert.deepEqual(groups.map(g=>g.label), ['Type unknown','Unmanaged','Laptop'])
 })
+
+import { changeOrder } from './changes.js'
+test('a failure after 10,000 successes is first, even in search', () => {
+  const rows = Array.from({length:10000}, () => ({result:'success'}))
+  rows.push({result:'failed'})
+  const ordered = changeOrder(rows)
+  assert.equal(ordered[0],rows.at(-1))
+  assert.deepEqual(ordered.slice(1),rows.slice(0,-1))
+})

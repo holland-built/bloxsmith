@@ -27,7 +27,7 @@ import {
   hasNoResult,
   isFailure,
   isOutOfHours,
-  leadRows,
+  changeOrder,
   notability,
   peopleCapNotice,
   repeats,
@@ -47,8 +47,7 @@ import { formatDay, formatTime, formatWhen } from '../lib/dates.js'
 import { dayWord } from '../lib/madeItems.js'
 import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
-import { Pager } from '../components/ListParts.jsx'
-import { PAGE_ROWS, pageOf } from '../lib/evidenceRows.js'
+import { PAGE_ROWS } from '../lib/evidenceRows.js'
 
 import { useHashParams } from '../lib/hash.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
@@ -403,22 +402,21 @@ function groupCounts(group, partial) {
   return parts.join(' · ')
 }
 
-// The pages of one group. What narrows it, a search or a picked count, keeps the
-// order of time and starts at the first page.
-function usePages(rows, narrowed) {
-  const [asked, setAsked] = useState({ narrowed, page: 0 })
-  if (asked.narrowed !== narrowed) setAsked({ narrowed, page: 0 })
-  const setPage = (page) => setAsked({ narrowed, page })
-  const page = pageOf(narrowed ? rows : leadRows(rows, PAGE_ROWS), asked.page)
-  const pager = (what) => (rows.length > PAGE_ROWS && <tr className="chg-more"><td colSpan={6}>
-    <Pager page={page} onPage={setPage} what={what} of={`${rows.length.toLocaleString('en-US')} changes`} />
-  </td></tr>)
-  return [page.rows, pager]
+function useBatch(rows, narrowed) {
+  const [asked, setAsked] = useState({ narrowed, limit: PAGE_ROWS })
+  if (asked.narrowed !== narrowed) setAsked({ narrowed, limit: PAGE_ROWS })
+  const remaining = rows.length - asked.limit
+  const more = (what) => remaining > 0 && <tr className="chg-more"><td colSpan={6}>
+    <button type="button" className="text-link" onClick={() => setAsked({ narrowed, limit: asked.limit + 25 })}>
+      Show {Math.min(25, remaining)} more {what}
+    </button>
+  </td></tr>
+  return [changeOrder(rows).slice(0, asked.limit), more]
 }
 
 function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
   const { people, automatic: groups } = parts
-  const [peopleRows, pager] = usePages(people, picked || search)
+  const [peopleRows, pager] = useBatch(people, picked || search)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
@@ -433,14 +431,14 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
         {peopleRows.map((row, i) => renderRow(row, i, true))}
         {pager('changes by people')}
       </tbody>
-      {groups.map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
+      {[...groups].sort((a,b) => b.failures - a.failures).map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
     </table>
   )
 }
 
 function AutomaticGroup({ group, partial, searching, renderRow }) {
-  const [open, setOpen] = useState(searching)
-  const [rows, pager] = usePages(group.rows, searching)
+  const [open, setOpen] = useState(searching || group.failures > 0)
+  const [rows, pager] = useBatch(group.rows, searching)
   const name = resourceWord(group.resource) || group.resource
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
   return (

@@ -578,3 +578,13 @@ export function reachesMidnight(page, { sinceMs, midnightMs, readMs = midnightMs
   const oldest = validTime(page?.oldest) ? page.oldest : page?.rows?.at?.(-1)?.ts
   return unbroken(page) && Date.parse(oldest) < midnightMs
 }
+
+// Keep time order within each priority, even when a search narrows the feed.
+export function changeOrder(rows) {
+  const failed = [], deleted = [], rest = []
+  for (const row of rows) {
+    const bucket = isFailure(row) ? failed : isDeletion(row) ? deleted : rest
+    bucket.push(row)
+  }
+  return [...failed, ...deleted, ...rest]
+}
