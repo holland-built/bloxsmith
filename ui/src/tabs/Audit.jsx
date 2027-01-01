@@ -1,3 +1,5 @@
+import ListSections from '../components/ListSections.jsx'
+import { auditSection } from '../lib/listSections.js'
 import PanelTabs from '../components/PanelFold.jsx'
 import HistoryItem from '../components/HistoryItem.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -661,8 +663,9 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       ) : sorted.length === 0 ? (
         <Empty>{noMatchText(chain.data, entries.length)}</Empty>
       ) : (
-        <DataTable
-          rows={drawn}
+        <ListSections rows={drawn} classify={auditSection} expanded={!!(filter || event || actor)}>{batch => <DataTable
+          section
+          rows={batch}
           columns={columns}
           rowKey={(r) => r._key}
           narrowed={`${filter}|${event}|${actor}`}
@@ -674,7 +677,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
           // the phone picker names its own direction. Forcing every new column
           // to descending made "Actor, A to Z" sort Z to A.
           onSort={setSort}
-        />
+        />}</ListSections>
       )}
     </Card>
   )

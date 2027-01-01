@@ -26,3 +26,8 @@ test('a failure after 10,000 successes is first, even in search', () => {
   assert.equal(ordered[0],rows.at(-1))
   assert.deepEqual(ordered.slice(1),rows.slice(0,-1))
 })
+
+import { auditSection } from './listSections.js'
+test('denials and failures outrank dated log entries', () => {
+  assert.deepEqual(sections([{event:'read'}, {event:'rbac_denied'}, {event:'update-error'}, {event:'update',_outcome:'failed'}], auditSection).map(g=>[g.label,g.rows.length]), [['Refused',1],['Failed',2],['Time unknown',1]])
+})

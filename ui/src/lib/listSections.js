@@ -30,3 +30,14 @@ export function deviceSection(row) {
   if (!row.managed) return [0, 'Unmanaged']
   return [1, row.type]
 }
+
+const day = new Intl.DateTimeFormat('en-US', {dateStyle:'medium'})
+const month = new Intl.DateTimeFormat('en-US', {month:'long',year:'numeric'})
+export function auditSection(row) {
+  const event = row.event + ' ' + (row._outcome || '')
+  if (/\b(refused|denied|forbidden)\b/i.test(event.replaceAll('_',' '))) return [0, 'Refused']
+  if (/(?:^|[-_ ])(failed|failure|error|unreadable)(?:$|[-_ ])/i.test(event)) return [0, 'Failed']
+  if (row._nothingNew || row._fold) return [2, 'Nightly checks']
+  if (row._ms == null) return [3, 'Time unknown']
+  return [1, (Date.now() - row._ms > 30*86400000 ? month : day).format(row._ms)]
+}

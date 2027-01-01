@@ -18,7 +18,7 @@ function Section({ group, initial, children }) {
   return <div>
     <button type="button" className="section-toggle" aria-expanded={shown} onClick={() => setOpen(!shown)}>
       <span className={group.order === 0 ? 'text-warn' : ''}>{group.label}</span>
-      <span>{group.rows.length.toLocaleString('en-US')}</span>
+      <span>{group.rows.reduce((sum, r) => sum + (r._weight ?? 1), 0).toLocaleString('en-US')}</span>
     </button>
     {shown && <>
       {children(group.rows.slice(0, limit))}
