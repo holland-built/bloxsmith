@@ -663,7 +663,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       ) : sorted.length === 0 ? (
         <Empty>{noMatchText(chain.data, entries.length)}</Empty>
       ) : (
-        <ListSections rows={drawn} classify={auditSection} expanded={!!(filter || event || actor)}>{batch => <DataTable
+        <ListSections rows={drawn} classify={auditSection} expanded={!!(filter || event || actor) || sorted.length <= 3}>{batch => <DataTable
           section
           rows={batch}
           columns={columns}

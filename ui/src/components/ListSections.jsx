@@ -5,8 +5,8 @@ import './ListSections.css'
 // Keep the original tables and their keyboard, selection and sort controls.
 export default function ListSections({ rows, classify, expanded, children }) {
   const groups = sections(rows, classify)
-  return <div className="list-sections">{groups.map(g =>
-    <Section key={g.key} group={g} initial={expanded || g.order <= 0 || groups.length === 1}>
+  return <div className="list-sections">{groups.map((g, i) =>
+    <Section key={g.key} group={g} initial={expanded || i === 0 || g.order <= 0 || g.rows.some(r => r._fold)}>
       {children}
     </Section>)}</div>
 }
