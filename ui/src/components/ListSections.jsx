@@ -6,7 +6,7 @@ import './ListSections.css'
 export default function ListSections({ rows, classify, expanded, children }) {
   const groups = sections(rows, classify)
   return <div className="list-sections">{groups.map(g =>
-    <Section key={g.key} group={g} initial={expanded || !g.order || groups.length === 1}>
+    <Section key={g.key} group={g} initial={expanded || g.order <= 0 || groups.length === 1}>
       {children}
     </Section>)}</div>
 }
@@ -17,7 +17,7 @@ function Section({ group, initial, children }) {
   const shown = open ?? initial
   return <div>
     <button type="button" className="section-toggle" aria-expanded={shown} onClick={() => setOpen(!shown)}>
-      <span className={group.order === 0 ? 'text-warn' : ''}>{group.label}</span>
+      <span className={group.order <= 0 ? 'text-warn' : ''}>{group.label}</span>
       <span>{group.rows.reduce((sum, r) => sum + (r._weight ?? 1), 0).toLocaleString('en-US')}</span>
     </button>
     {shown && <>

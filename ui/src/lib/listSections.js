@@ -11,7 +11,7 @@ export function sections(rows, classify) {
     if (!buckets.has(key)) buckets.set(key, { key, order, label, rows: [] })
     buckets.get(key).rows.push(row)
   }
-  return [...buckets.values()].sort((a,b) => a.order - b.order || b.rows.length - a.rows.length)
+  return [...buckets.values()].sort((a,b) => a.order - b.order || (classify === deviceSection ? b.rows.length - a.rows.length : 0))
 }
 
 export function serverSection({raw}) {
@@ -35,7 +35,7 @@ const day = new Intl.DateTimeFormat('en-US', {dateStyle:'medium'})
 const month = new Intl.DateTimeFormat('en-US', {month:'long',year:'numeric'})
 export function auditSection(row) {
   const event = row.event + ' ' + (row._outcome || '')
-  if (/\b(refused|denied|forbidden)\b/i.test(event.replaceAll('_',' '))) return [0, 'Refused']
+  if (/\b(refused|denied|forbidden)\b/i.test(event.replaceAll('_',' '))) return [-1, 'Refused']
   if (/(?:^|[-_ ])(failed|failure|error|unreadable)(?:$|[-_ ])/i.test(event)) return [0, 'Failed']
   if (row._nothingNew || row._fold) return [2, 'Nightly checks']
   if (row._ms == null) return [3, 'Time unknown']
