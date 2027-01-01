@@ -437,7 +437,7 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
 }
 
 function AutomaticGroup({ group, partial, searching, renderRow }) {
-  const [open, setOpen] = useState(searching || group.failures > 0)
+  const [open, setOpen] = useState(searching)
   const [rows, pager] = useBatch(group.rows, searching)
   const name = resourceWord(group.resource) || group.resource
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
