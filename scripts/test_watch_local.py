@@ -27,6 +27,7 @@ import upstream_sync
 import watch_security
 
 TODAY = date(2026, 12, 31)
+watch.RETRY_AFTER = 0
 
 
 class PortalTests(unittest.TestCase):
@@ -116,6 +117,22 @@ class PortalTests(unittest.TestCase):
         self.addCleanup(setattr, type(self), "fail_detail", False)
         with self.assertRaisesRegex(watch.CouldNotCheck, "cubes catalog"):
             watch.catalog_report(self.root, self.work, "fake-portal-key", self.url, TODAY)
+
+    def test_one_failed_read_is_tried_again_and_named_without_its_text(self):
+        real, calls = watch.command, []
+
+        def flaky(*args, **options):
+            calls.append(args[1])
+            if calls.count(args[1]) == 1 and "cubes" in args[1]:
+                raise subprocess.CalledProcessError(1, args, stderr="private fake refusal")
+            return real(*args, **options)
+
+        with patch.object(watch, "command", flaky), self.assertLogs(watch.LOG, level="INFO") as logs:
+            self.assertEqual(watch.catalog_report(self.root, self.work, "fake-portal-key", self.url, TODAY), "")
+        text = "\n".join(logs.output)
+        self.assertIn("cubes read failed, try 1 of 2 (CalledProcessError, exit 1)", text)
+        self.assertNotIn("private fake refusal", text)
+        self.assertEqual(len(calls), 4)
 
 
 class WatchTests(unittest.TestCase):
